@@ -989,7 +989,7 @@ export default function App() {
                 customLightSquareStyle={{ backgroundColor: '#eeeed2' }}
                 customSquareStyles={customSquareStyles}
                 customArrows={hintArrow}
-                customSquare={CustomLiveSquare}
+                customSquare={CustomLiveSquare as any}
               />
             </div>
           </BoardOverlayContext.Provider>
