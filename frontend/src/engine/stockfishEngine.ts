@@ -83,6 +83,36 @@ export class StockfishEngine {
     });
   }
 
+  /**
+   * Admin Auto-Play uchun maksimal kuchda tezkor eng yaxshi yurish (MultiPV=1, Skill=20)
+   */
+  public getBestMove(
+    fen: string,
+    depth = 13,
+    movetime = 550
+  ): Promise<string> {
+    return this.enqueue(async () => {
+      await this.waitReady();
+
+      return new Promise<string>((resolve) => {
+        const onMessage = (e: MessageEvent<string>) => {
+          const line = typeof e.data === 'string' ? e.data : '';
+          if (line.startsWith('bestmove')) {
+            this.worker.removeEventListener('message', onMessage);
+            const parts = line.split(' ');
+            resolve(parts[1] || '');
+          }
+        };
+
+        this.worker.addEventListener('message', onMessage);
+        this.worker.postMessage('setoption name MultiPV value 1');
+        this.worker.postMessage('setoption name Skill Level value 20');
+        this.worker.postMessage(`position fen ${fen}`);
+        this.worker.postMessage(`go depth ${depth} movetime ${movetime}`);
+      });
+    });
+  }
+
   public evaluatePosition(fen: string, depth = 12): Promise<PositionEval> {
     return this.enqueue(async () => {
       await this.waitReady();
@@ -153,3 +183,4 @@ export class StockfishEngine {
     this.worker.terminate();
   }
 }
+

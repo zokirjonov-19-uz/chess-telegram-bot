@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 declare global {
   interface Window {
@@ -52,7 +52,6 @@ export function useChessSocket({
   const [opponentName, setOpponentName] = useState('Raqib');
   const [botUsername, setBotUsername] = useState('');
 
-  // Callbacklarni refda saqlaymiz — WebSocket qayta ulanib panel qimirlamasligi uchun!
   const callbacksRef = useRef({
     onInitMoves,
     onOpponentMove,
@@ -160,54 +159,57 @@ export function useChessSocket({
     };
   }, [roomId, enabled]);
 
-  const sendMove = (from: string, to: string, san: string, promotion = 'q') => {
+  const sendMove = useCallback((from: string, to: string, san: string, promotion = 'q') => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'move', from, to, san, promotion }));
     }
-  };
+  }, []);
 
-  const sendResign = () => {
+  const sendResign = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'resign' }));
     }
-  };
+  }, []);
 
-  const sendDrawOffer = () => {
+  const sendDrawOffer = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'draw_offer' }));
     }
-  };
+  }, []);
 
-  const sendDrawAccept = () => {
+  const sendDrawAccept = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'draw_accept' }));
     }
-  };
+  }, []);
 
-  const sendDrawDecline = () => {
+  const sendDrawDecline = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'draw_decline' }));
     }
-  };
+  }, []);
 
-  const sendRematch = () => {
+  const sendRematch = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'rematch' }));
     }
-  };
+  }, []);
 
-  const sendGameOver = (summary: {
-    winner: string;
-    whiteAccuracy: number;
-    blackAccuracy: number;
-    brilliants: number;
-    greats: number;
-    blunders: number;
-  }) => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({ type: 'game_over', ...summary }));
-    }
-  };
+  const sendGameOver = useCallback(
+    (summary: {
+      winner: string;
+      whiteAccuracy: number;
+      blackAccuracy: number;
+      brilliants: number;
+      greats: number;
+      blunders: number;
+    }) => {
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'game_over', ...summary }));
+      }
+    },
+    []
+  );
 
   return {
     myColor,

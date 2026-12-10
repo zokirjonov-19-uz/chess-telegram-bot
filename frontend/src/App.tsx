@@ -171,6 +171,8 @@ export default function App() {
   );
 
   const [game, setGame] = useState(() => new Chess());
+  const gameRef = useRef<Chess>(game);
+  gameRef.current = game;
   const [screen, setScreen] = useState<'play' | 'review'>('play');
   const [gameResult, setGameResult] = useState<GameResultState | null>(null);
   const [showResultModal, setShowResultModal] = useState(false);
@@ -661,16 +663,28 @@ export default function App() {
   const activeColor = gameMode === 'bot' ? playerBotColor : myColor;
 
   // ADMIN AUTO-PLAY: Bot va Odam bilan o'yinda avtomatik eng kuchli yurish
+  const currentGameFen = game.fen();
+
   useEffect(() => {
-    if (!isAdmin || !autoPlayEnabled) return;
-    if (screen !== 'play' || showSetup || gameResult !== null || game.isGameOver()) return;
+    if (!isAdmin || !autoPlayEnabled) {
+      setIsAutoThinking(false);
+      return;
+    }
+    const curGame = gameRef.current;
+    if (screen !== 'play' || showSetup || gameResult !== null || curGame.isGameOver()) {
+      setIsAutoThinking(false);
+      return;
+    }
 
     const isMyTurn =
       gameMode === 'bot'
-        ? game.turn() === playerBotColor
-        : myColor !== 'spectator' && game.turn() === myColor;
+        ? curGame.turn() === playerBotColor
+        : myColor !== 'spectator' && curGame.turn() === myColor;
 
-    if (!isMyTurn) return;
+    if (!isMyTurn) {
+      setIsAutoThinking(false);
+      return;
+    }
 
     let cancelled = false;
     setIsAutoThinking(true);
@@ -680,32 +694,26 @@ export default function App() {
         if (!autoEngineRef.current) {
           autoEngineRef.current = new StockfishEngine();
         }
-        const currentFen = game.fen();
-        const [evalRes] = await Promise.all([
-          autoEngineRef.current.evaluatePosition(currentFen, 13),
+        const [bestUci] = await Promise.all([
+          autoEngineRef.current.getBestMove(currentGameFen, 13, 550),
           new Promise((r) => setTimeout(r, 250)),
         ]);
 
-        const bestUci = evalRes.bestMove?.uci;
         if (cancelled || !bestUci || bestUci.length < 4) return;
+
+        const latestGame = gameRef.current;
+        if (latestGame.fen() !== currentGameFen || latestGame.isGameOver()) return;
 
         const from = bestUci.slice(0, 2) as Square;
         const to = bestUci.slice(2, 4) as Square;
         const promo = bestUci.length === 5 ? bestUci[4] : 'q';
 
-        let playedSan: string | null = null;
-        setGame((prev) => {
-          if (prev.fen() !== currentFen || prev.isGameOver()) return prev;
-          const applied = applyMoveToGame(prev, from, to, promo);
-          if (applied) {
-            playedSan = applied.san;
-            return applied.next;
-          }
-          return prev;
-        });
+        const applied = applyMoveToGame(latestGame, from, to, promo);
+        if (!applied) return;
 
-        if (gameMode === 'friend' && playedSan) {
-          sendMove(from, to, playedSan, promo);
+        setGame(applied.next);
+        if (gameMode === 'friend') {
+          sendMove(from, to, applied.san, promo);
         }
       } finally {
         if (!cancelled) setIsAutoThinking(false);
@@ -715,11 +723,12 @@ export default function App() {
     runAutoPlay();
     return () => {
       cancelled = true;
+      setIsAutoThinking(false);
     };
   }, [
     isAdmin,
     autoPlayEnabled,
-    game,
+    currentGameFen,
     screen,
     showSetup,
     gameResult,
