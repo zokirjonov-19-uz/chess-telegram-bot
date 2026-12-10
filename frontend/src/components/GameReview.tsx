@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
+import { Square } from 'chess.js';
 import { useGameAnalyzer } from '../hooks/useGameAnalyzer';
 import { MoveBadge, BADGE_META } from './MoveBadge';
 import { EvalBar } from './EvalBar';
@@ -43,10 +44,10 @@ export const GameReview: React.FC<GameReviewProps> = ({
     currentMove.rating !== 'great'
       ? [
           [
-            currentMove.bestMoveUci.slice(0, 2),
-            currentMove.bestMoveUci.slice(2, 4),
+            currentMove.bestMoveUci.slice(0, 2) as Square,
+            currentMove.bestMoveUci.slice(2, 4) as Square,
             'rgba(150, 188, 75, 0.85)',
-          ] as [string, string, string],
+          ] as [Square, Square, string],
         ]
       : [];
 
