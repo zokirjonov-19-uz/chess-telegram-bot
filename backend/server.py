@@ -53,9 +53,9 @@ async def cmd_start(message: types.Message):
     ])
 
     status_line = (
-        f"🤝 <b>Siz xonaga taklif qilindingiz!</b>\n"
+        "🤝 <b>Siz xonaga taklif qilindingiz!</b>\n"
         if is_joining
-        else f"♟ <b>Yangi shaxmat xonasi tayyor!</b>\n"
+        else "♟ <b>Yangi shaxmat xonasi tayyor!</b>\n"
     )
 
     await message.answer(
@@ -137,6 +137,9 @@ async def chess_ws_handler(request: web.Request):
                     }
                     room["moves"].append(move_payload)
                     await broadcast(room, move_payload, exclude=ws)
+
+                elif msg_type == "resign":
+                    await broadcast(room, {"type": "resign", "color": color}, exclude=ws)
 
                 elif msg_type == "rematch":
                     room["moves"] = []

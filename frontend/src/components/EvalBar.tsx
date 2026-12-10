@@ -3,28 +3,53 @@ import React from 'react';
 interface EvalBarProps {
   evalWhiteCp: number;
   mateIn?: number;
+  orientation?: 'horizontal' | 'vertical';
   height?: number;
+}
+
+export function formatEvalScore(evalWhiteCp: number, mateIn?: number): string {
+  if (mateIn !== undefined && mateIn !== 0) {
+    return `${mateIn > 0 ? '+' : '-'}M${Math.abs(mateIn)}`;
+  }
+  const pawns = evalWhiteCp / 100;
+  if (Math.abs(pawns) < 0.05) return '0.00';
+  return `${pawns > 0 ? '+' : ''}${pawns.toFixed(2)}`;
 }
 
 export const EvalBar: React.FC<EvalBarProps> = ({
   evalWhiteCp,
   mateIn,
+  orientation = 'horizontal',
   height = 340,
 }) => {
   let whitePercent = 50;
-  let label = '0.0';
-
-  if (mateIn !== undefined) {
+  if (mateIn !== undefined && mateIn !== 0) {
     whitePercent = mateIn > 0 ? 100 : 0;
-    label = `M${Math.abs(mateIn)}`;
   } else {
     const clamped = Math.max(-1000, Math.min(1000, evalWhiteCp));
     const winProb = 50 + 50 * (2 / (1 + Math.exp(-0.004 * clamped)) - 1);
-    whitePercent = Math.max(5, Math.min(95, winProb));
-    label = (Math.abs(evalWhiteCp) / 100).toFixed(1);
+    whitePercent = Math.max(4, Math.min(96, winProb));
   }
 
-  const isWhiteWinning = mateIn !== undefined ? mateIn > 0 : evalWhiteCp >= 0;
+  const isWhiteWinning =
+    mateIn !== undefined && mateIn !== 0 ? mateIn > 0 : evalWhiteCp >= 0;
+  const label = formatEvalScore(evalWhiteCp, mateIn);
+
+  if (orientation === 'horizontal') {
+    return (
+      <div className="eval-bar-h">
+        <div
+          className="eval-bar-h-white"
+          style={{ width: `${whitePercent}%` }}
+        />
+        <span
+          className={`eval-bar-h-label ${isWhiteWinning ? 'left' : 'right'}`}
+        >
+          {label}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div

@@ -21,6 +21,7 @@ export class StockfishEngine {
   private worker: Worker;
   private isReady = false;
   private readyPromise: Promise<void>;
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(workerPath = '/stockfish/stockfish-nnue-16-single.js') {
     this.worker = new Worker(workerPath);
@@ -43,77 +44,81 @@ export class StockfishEngine {
     });
   }
 
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(task, task);
+    this.queue = next.catch(() => {});
+    return next;
+  }
+
   public async waitReady(): Promise<void> {
     if (!this.isReady) {
       await this.readyPromise;
     }
   }
 
-  /**
-   * Tanlangan qiyinlik darajasida Bot yurishini topish
-   */
-  public async getBotMove(
+  public getBotMove(
     fen: string,
     difficulty: BotDifficulty = 'medium'
   ): Promise<string> {
-    await this.waitReady();
-    const cfg = BOT_LEVEL_CONFIG[difficulty];
+    return this.enqueue(async () => {
+      await this.waitReady();
+      const cfg = BOT_LEVEL_CONFIG[difficulty];
 
-    return new Promise((resolve) => {
-      const onMessage = (e: MessageEvent<string>) => {
-        const line = typeof e.data === 'string' ? e.data : '';
-        if (line.startsWith('bestmove')) {
-          this.worker.removeEventListener('message', onMessage);
-          const parts = line.split(' ');
-          resolve(parts[1] || '');
-        }
-      };
+      return new Promise<string>((resolve) => {
+        const onMessage = (e: MessageEvent<string>) => {
+          const line = typeof e.data === 'string' ? e.data : '';
+          if (line.startsWith('bestmove')) {
+            this.worker.removeEventListener('message', onMessage);
+            const parts = line.split(' ');
+            resolve(parts[1] || '');
+          }
+        };
 
-      this.worker.addEventListener('message', onMessage);
-      this.worker.postMessage('setoption name MultiPV value 1');
-      this.worker.postMessage(`setoption name Skill Level value ${cfg.skill}`);
-      this.worker.postMessage(`position fen ${fen}`);
-      this.worker.postMessage(`go depth ${cfg.depth} movetime ${cfg.movetime}`);
+        this.worker.addEventListener('message', onMessage);
+        this.worker.postMessage('setoption name MultiPV value 1');
+        this.worker.postMessage(`setoption name Skill Level value ${cfg.skill}`);
+        this.worker.postMessage(`position fen ${fen}`);
+        this.worker.postMessage(`go depth ${cfg.depth} movetime ${cfg.movetime}`);
+      });
     });
   }
 
-  /**
-   * Game Review uchun maksimal kuchda MultiPV=2 tahlil
-   */
-  public async evaluatePosition(fen: string, depth = 13): Promise<PositionEval> {
-    await this.waitReady();
+  public evaluatePosition(fen: string, depth = 12): Promise<PositionEval> {
+    return this.enqueue(async () => {
+      await this.waitReady();
 
-    return new Promise((resolve) => {
-      let bestMove: EngineEval | undefined;
-      let secondBestMove: EngineEval | undefined;
+      return new Promise<PositionEval>((resolve) => {
+        let bestMove: EngineEval | undefined;
+        let secondBestMove: EngineEval | undefined;
 
-      const onMessage = (e: MessageEvent<string>) => {
-        const line = typeof e.data === 'string' ? e.data : '';
+        const onMessage = (e: MessageEvent<string>) => {
+          const line = typeof e.data === 'string' ? e.data : '';
 
-        if (
-          line.startsWith('info depth') &&
-          line.includes(' pv ') &&
-          !line.includes('upperbound') &&
-          !line.includes('lowerbound')
-        ) {
-          const parsed = this.parseInfoLine(line);
-          if (parsed) {
-            if (parsed.multipv === 1) bestMove = parsed.evalData;
-            if (parsed.multipv === 2) secondBestMove = parsed.evalData;
+          if (
+            line.startsWith('info depth') &&
+            line.includes(' pv ') &&
+            !line.includes('upperbound') &&
+            !line.includes('lowerbound')
+          ) {
+            const parsed = this.parseInfoLine(line);
+            if (parsed) {
+              if (parsed.multipv === 1) bestMove = parsed.evalData;
+              if (parsed.multipv === 2) secondBestMove = parsed.evalData;
+            }
           }
-        }
 
-        if (line.startsWith('bestmove')) {
-          this.worker.removeEventListener('message', onMessage);
-          resolve({ bestMove, secondBestMove });
-        }
-      };
+          if (line.startsWith('bestmove')) {
+            this.worker.removeEventListener('message', onMessage);
+            resolve({ bestMove, secondBestMove });
+          }
+        };
 
-      this.worker.addEventListener('message', onMessage);
-      this.worker.postMessage('setoption name Skill Level value 20');
-      this.worker.postMessage('setoption name MultiPV value 2');
-      this.worker.postMessage(`position fen ${fen}`);
-      this.worker.postMessage(`go depth ${depth}`);
+        this.worker.addEventListener('message', onMessage);
+        this.worker.postMessage('setoption name Skill Level value 20');
+        this.worker.postMessage('setoption name MultiPV value 2');
+        this.worker.postMessage(`position fen ${fen}`);
+        this.worker.postMessage(`go depth ${depth}`);
+      });
     });
   }
 

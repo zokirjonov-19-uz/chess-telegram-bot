@@ -3,60 +3,99 @@ import { MoveRating } from '../engine/moveClassifier';
 
 export const BADGE_META: Record<
   MoveRating,
-  { symbol: string; label: string; bg: string; desc: string }
+  { symbol: string; label: string; bg: string; squareTint: string }
 > = {
   brilliant: {
     symbol: '!!',
     label: 'Brilliant',
     bg: '#1baca6',
-    desc: 'Ajoyib qurbonlik va pozitsiyani keskin kuchaytiruvchi yurish!',
+    squareTint: 'rgba(27, 172, 166, 0.45)',
   },
   great: {
     symbol: '!',
     label: 'Great',
     bg: '#5c8bb0',
-    desc: 'Pozitsiyani saqlab qoluvchi yoki ustunlik beruvchi yagona kuchli yurish.',
+    squareTint: 'rgba(92, 139, 176, 0.42)',
   },
   best: {
     symbol: '★',
     label: 'Best',
     bg: '#96bc4b',
-    desc: 'Dvigatel tavsiya qilgan eng kuchli yurish.',
+    squareTint: 'rgba(150, 188, 75, 0.40)',
   },
   excellent: {
     symbol: '👍',
     label: 'Excellent',
     bg: '#96bc4b',
-    desc: 'Juda yaxshi va aniq yurish.',
+    squareTint: 'rgba(150, 188, 75, 0.34)',
   },
   good: {
     symbol: '✓',
     label: 'Good',
     bg: '#95b776',
-    desc: 'Ishonchli, yaxshi yurish.',
+    squareTint: 'rgba(149, 183, 118, 0.30)',
+  },
+  book: {
+    symbol: '📖',
+    label: 'Book',
+    bg: '#a88865',
+    squareTint: 'rgba(168, 136, 101, 0.35)',
   },
   inaccuracy: {
     symbol: '?!',
     label: 'Inaccuracy',
     bg: '#f7c631',
-    desc: 'Noaniq yurish — yanada kuchliroq davom bor edi.',
+    squareTint: 'rgba(247, 198, 49, 0.42)',
   },
   mistake: {
     symbol: '?',
     label: 'Mistake',
     bg: '#e6912c',
-    desc: 'Xato yurish — raqibga sezilarli imkoniyat berildi.',
+    squareTint: 'rgba(230, 145, 44, 0.44)',
+  },
+  miss: {
+    symbol: '✕',
+    label: 'Miss',
+    bg: '#ff7769',
+    squareTint: 'rgba(255, 119, 105, 0.44)',
   },
   blunder: {
     symbol: '??',
     label: 'Blunder',
     bg: '#ca3431',
-    desc: 'Qo‘pol xato — pozitsiya yoki material jiddiy yo‘qotildi.',
+    squareTint: 'rgba(202, 52, 49, 0.48)',
   },
 };
 
-export const MoveBadge: React.FC<{ type: MoveRating }> = ({ type }) => {
+export const MoveBadge: React.FC<{
+  type: MoveRating;
+  size?: number;
+  inline?: boolean;
+}> = ({ type, size = 22, inline = false }) => {
   const { symbol, bg } = BADGE_META[type];
+
+  if (inline) {
+    return (
+      <span
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: `${size}px`,
+          height: `${size}px`,
+          borderRadius: '50%',
+          backgroundColor: bg,
+          color: '#ffffff',
+          fontWeight: 800,
+          fontSize: `${Math.round(size * 0.5)}px`,
+          lineHeight: 1,
+          flexShrink: 0,
+        }}
+      >
+        {symbol}
+      </span>
+    );
+  }
 
   return (
     <div
@@ -64,19 +103,19 @@ export const MoveBadge: React.FC<{ type: MoveRating }> = ({ type }) => {
         position: 'absolute',
         top: '-6px',
         right: '-6px',
-        width: '22px',
-        height: '22px',
+        width: `${size}px`,
+        height: `${size}px`,
         borderRadius: '50%',
         backgroundColor: bg,
         color: '#ffffff',
         fontWeight: 800,
-        fontSize: '11px',
+        fontSize: `${Math.round(size * 0.5)}px`,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        boxShadow: '0 2px 6px rgba(0, 0, 0, 0.5)',
+        boxShadow: '0 2px 6px rgba(0, 0, 0, 0.55)',
         border: '2px solid #ffffff',
-        zIndex: 25,
+        zIndex: 30,
         pointerEvents: 'none',
       }}
     >

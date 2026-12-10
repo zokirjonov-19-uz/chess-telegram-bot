@@ -1,9 +1,9 @@
 import { Chess, PieceSymbol, Square } from 'chess.js';
 
 export interface EngineEval {
-  cp?: number;   // Centipawn (yurish qiluvchi tomon foydasiga: + yaxshi, - yomon)
-  mate?: number; // Matgacha yurishlar soni (+ biz mat qilamiz, - bizga mat)
-  uci: string;   // Masalan: "e2e4", "e7e8q"
+  cp?: number;
+  mate?: number;
+  uci: string;
 }
 
 export interface MoveAnalysisInput {
@@ -12,6 +12,8 @@ export interface MoveAnalysisInput {
   bestMove: EngineEval;
   secondBestMove?: EngineEval;
   evalAfterPlayed: EngineEval;
+  openingLine?: string;
+  plyIndex?: number;
 }
 
 export type MoveRating =
@@ -20,9 +22,24 @@ export type MoveRating =
   | 'best'
   | 'excellent'
   | 'good'
+  | 'book'
   | 'inaccuracy'
   | 'mistake'
+  | 'miss'
   | 'blunder';
+
+export const RATING_ORDER: MoveRating[] = [
+  'brilliant',
+  'great',
+  'best',
+  'excellent',
+  'good',
+  'book',
+  'inaccuracy',
+  'mistake',
+  'miss',
+  'blunder',
+];
 
 const PIECE_VALUES: Record<PieceSymbol, number> = {
   p: 1,
@@ -33,9 +50,52 @@ const PIECE_VALUES: Record<PieceSymbol, number> = {
   k: 0,
 };
 
-/**
- * Stockfish bahosini 0..100 oralig'idagi g'alaba ehtimoliga o'girish
- */
+const BOOK_LINES: string[] = [
+  'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6',
+  'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6',
+  'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5',
+  'e4 e5 Nf3 Nc6 d4 exd4 Nxd4',
+  'e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4',
+  'e4 e5 f4 exf4 Nf3',
+  'e4 e5 Nc3 Nf6 Bc4',
+  'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3',
+  'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4',
+  'e4 c5 Nf3 e6 d4 cxd4 Nxd4',
+  'e4 c5 c3 d5 exd5 Qxd5',
+  'e4 c5 Nc3 Nc6 g3',
+  'e4 e6 d4 d5 Nc3 Nf6',
+  'e4 e6 d4 d5 Nd2 Nf6',
+  'e4 e6 d4 d5 e5 c5 c3',
+  'e4 c6 d4 d5 Nc3 dxe4 Nxe4',
+  'e4 c6 d4 d5 e5 Bf5',
+  'e4 d5 exd5 Qxd5 Nc3 Qa5',
+  'e4 Nf6 e5 Nd5 d4 d6',
+  'e4 d6 d4 Nf6 Nc3 g6',
+  'e4 g6 d4 Bg7 Nc3',
+  'd4 d5 c4 e6 Nc3 Nf6',
+  'd4 d5 c4 c6 Nf3 Nf6',
+  'd4 d5 c4 dxc4 Nf3 Nf6',
+  'd4 d5 Bf4 Nf6 e3 c5',
+  'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6',
+  'd4 Nf6 c4 e6 Nc3 Bb4',
+  'd4 Nf6 c4 e6 Nf3 b6',
+  'd4 Nf6 Bf4 d5 e3',
+  'd4 f5 g3 Nf6 Bg2',
+  'c4 e5 Nc3 Nf6 g3',
+  'c4 c5 Nc3 Nc6 g3',
+  'Nf3 d5 g3 Nf6 Bg2',
+  'Nf3 Nf6 c4 g6 Nc3 Bg7',
+];
+
+export function isBookOpening(openingLine?: string, plyIndex?: number): boolean {
+  if (!openingLine || (plyIndex !== undefined && plyIndex > 7)) return false;
+  const trimmed = openingLine.trim();
+  if (!trimmed) return false;
+  return BOOK_LINES.some(
+    (line) => line === trimmed || line.startsWith(trimmed + ' ')
+  );
+}
+
 export function evalToWinProbability(ev: Pick<EngineEval, 'cp' | 'mate'>): number {
   if (ev.mate !== undefined) {
     return ev.mate > 0 ? 100 : 0;
@@ -45,18 +105,12 @@ export function evalToWinProbability(ev: Pick<EngineEval, 'cp' | 'mate'>): numbe
   return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clampedCp)) - 1);
 }
 
-/**
- * Bitta yurishning aniqlik foizi (0..100) — Chess.com formulasi asosida
- */
 export function calculateMoveAccuracy(winProbBefore: number, winProbAfter: number): number {
   const deltaP = Math.max(0, winProbBefore - winProbAfter);
   const raw = 103.1668 * Math.exp(-0.04354 * deltaP) - 3.1669;
   return Math.max(0, Math.min(100, raw));
 }
 
-/**
- * Yurish material qurbonligi (sacrifice) ekanligini aniqlash
- */
 function isMaterialSacrifice(fenBefore: string, playedUci: string): boolean {
   const chess = new Chess(fenBefore);
   const wasInCheck = chess.inCheck();
@@ -69,15 +123,11 @@ function isMaterialSacrifice(fenBefore: string, playedUci: string): boolean {
   if (!moveResult) return false;
 
   const capturedValue = moveResult.captured ? PIECE_VALUES[moveResult.captured] : 0;
-
-  const opponentMoves = chess.moves({ verbose: true });
-  const opponentCaptures = opponentMoves.filter((m) => m.captured);
+  const opponentCaptures = chess.moves({ verbose: true }).filter((m) => m.captured);
 
   for (const oppCapture of opponentCaptures) {
     const victimPiece = oppCapture.captured!;
     const victimValue = PIECE_VALUES[victimPiece];
-
-    // Kamida Ot/Fil (3) qurbonligi
     if (victimValue < 3) continue;
 
     const simChess = new Chess(chess.fen());
@@ -105,11 +155,16 @@ function isMaterialSacrifice(fenBefore: string, playedUci: string): boolean {
   return false;
 }
 
-/**
- * Asosiy tasniflash funksiyasi (Brilliant, Great, Best, ..., Blunder)
- */
 export function classifyMove(input: MoveAnalysisInput): MoveRating {
-  const { fenBefore, playedUci, bestMove, secondBestMove, evalAfterPlayed } = input;
+  const {
+    fenBefore,
+    playedUci,
+    bestMove,
+    secondBestMove,
+    evalAfterPlayed,
+    openingLine,
+    plyIndex,
+  } = input;
 
   const chessBefore = new Chess(fenBefore);
   const legalMovesCount = chessBefore.moves().length;
@@ -121,7 +176,12 @@ export function classifyMove(input: MoveAnalysisInput): MoveRating {
   const deltaP = Math.max(0, winProbBest - winProbPlayed);
   const isPlayedBest = playedUci === bestMove.uci || deltaP <= 2.0;
 
-  // --- BRILLIANT (!!) ---
+  // 1. BOOK
+  if (isBookOpening(openingLine, plyIndex) && deltaP <= 5.0) {
+    return 'book';
+  }
+
+  // 2. BRILLIANT (!!)
   if (
     isPlayedBest &&
     legalMovesCount > 1 &&
@@ -134,7 +194,7 @@ export function classifyMove(input: MoveAnalysisInput): MoveRating {
     }
   }
 
-  // --- GREAT (!) ---
+  // 3. GREAT (!)
   if (
     isPlayedBest &&
     legalMovesCount > 1 &&
@@ -146,11 +206,54 @@ export function classifyMove(input: MoveAnalysisInput): MoveRating {
     return 'great';
   }
 
-  // --- STANDART BAHOLAR ---
+  // 4. BEST / EXCELLENT / GOOD
   if (playedUci === bestMove.uci || deltaP <= 0.5) return 'best';
   if (deltaP <= 2) return 'excellent';
   if (deltaP <= 5) return 'good';
+
+  // 5. MISS (✕)
+  if (
+    winProbBest >= 68 &&
+    deltaP >= 12 &&
+    winProbPlayed >= 35 &&
+    (bestMove.mate !== undefined ||
+      (secondBestMove !== undefined && winProbBest - winProbSecond >= 14))
+  ) {
+    return 'miss';
+  }
+
+  // 6. INACCURACY / MISTAKE / BLUNDER
   if (deltaP <= 10) return 'inaccuracy';
   if (deltaP <= 20) return 'mistake';
   return 'blunder';
+}
+
+export function getMoveExplanation(
+  rating: MoveRating,
+  san: string,
+  bestSan?: string
+): string {
+  const bestHint = bestSan && bestSan !== san ? ` Eng kuchli yurish ${bestSan} edi.` : '';
+  switch (rating) {
+    case 'brilliant':
+      return `${san} — dahshatli qurbonlik! Raqib himoyasini yorib o‘tuvchi ajoyib yurish.`;
+    case 'great':
+      return `${san} — vaziyatdagi yagona eng to‘g‘ri va kuchli qaror.`;
+    case 'best':
+      return `${san} — dvigatel tanlagan eng ideal yurish.`;
+    case 'excellent':
+      return `${san} — juda aniq va kuchli davom.`;
+    case 'good':
+      return `${san} — pozitsiyani barqaror ushlab turuvchi yaxshi yurish.`;
+    case 'book':
+      return `${san} — klassik shaxmat nazariyasiga mos debyut yurishi.`;
+    case 'inaccuracy':
+      return `${san} — biroz noaniq yurish.${bestHint}`;
+    case 'mistake':
+      return `${san} — xato yurish, raqibga ustunlik olish imkoniyati berildi.${bestHint}`;
+    case 'miss':
+      return `${san} — muhim taktik imkoniyat qo‘ldan boy berildi!${bestHint}`;
+    case 'blunder':
+      return `${san} — qo‘pol xato! Figura yoki yutuqli pozitsiya jiddiy zarar ko‘rdi.${bestHint}`;
+  }
 }

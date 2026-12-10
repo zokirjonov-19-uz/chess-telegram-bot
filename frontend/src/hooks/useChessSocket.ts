@@ -27,6 +27,7 @@ interface UseChessSocketOptions {
   enabled: boolean;
   onInitMoves: (moves: IncomingMove[]) => void;
   onOpponentMove: (move: IncomingMove) => void;
+  onOpponentResign?: (color: 'w' | 'b') => void;
   onRematch?: () => void;
 }
 
@@ -35,6 +36,7 @@ export function useChessSocket({
   enabled,
   onInitMoves,
   onOpponentMove,
+  onOpponentResign,
   onRematch,
 }: UseChessSocketOptions) {
   const wsRef = useRef<WebSocket | null>(null);
@@ -95,6 +97,8 @@ export function useChessSocket({
         setStatus('Raqib qo‘shildi! O‘yin boshlandi.');
       } else if (data.type === 'move') {
         onOpponentMove(data);
+      } else if (data.type === 'resign') {
+        onOpponentResign?.(data.color);
       } else if (data.type === 'rematch') {
         onRematch?.();
       }
@@ -104,11 +108,17 @@ export function useChessSocket({
       ws.close();
       wsRef.current = null;
     };
-  }, [roomId, enabled, onInitMoves, onOpponentMove, onRematch]);
+  }, [roomId, enabled, onInitMoves, onOpponentMove, onOpponentResign, onRematch]);
 
   const sendMove = (from: string, to: string, san: string, promotion = 'q') => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'move', from, to, san, promotion }));
+    }
+  };
+
+  const sendResign = () => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'resign' }));
     }
   };
 
@@ -137,6 +147,7 @@ export function useChessSocket({
     opponentJoined,
     botUsername,
     sendMove,
+    sendResign,
     sendRematch,
     sendGameOver,
   };
