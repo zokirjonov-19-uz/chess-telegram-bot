@@ -6,6 +6,7 @@ declare global {
       WebApp?: {
         ready: () => void;
         expand: () => void;
+        openTelegramLink?: (url: string) => void;
         initDataUnsafe?: {
           user?: { id: number; first_name?: string; username?: string };
         };
@@ -21,27 +22,44 @@ export interface IncomingMove {
   san?: string;
 }
 
-export function useChessSocket(
-  onOpponentMove: (move: IncomingMove) => void,
-  onRematch?: () => void
-) {
+interface UseChessSocketOptions {
+  roomId: string;
+  enabled: boolean;
+  onInitMoves: (moves: IncomingMove[]) => void;
+  onOpponentMove: (move: IncomingMove) => void;
+  onRematch?: () => void;
+}
+
+export function useChessSocket({
+  roomId,
+  enabled,
+  onInitMoves,
+  onOpponentMove,
+  onRematch,
+}: UseChessSocketOptions) {
   const wsRef = useRef<WebSocket | null>(null);
   const [myColor, setMyColor] = useState<'w' | 'b' | 'spectator'>('w');
-  const [status, setStatus] = useState('Raqib kutilmoqda...');
-  const [connected, setConnected] = useState(false);
+  const [status, setStatus] = useState('Do‘st kutilmoqda...');
+  const [opponentJoined, setOpponentJoined] = useState(false);
+  const [botUsername, setBotUsername] = useState('');
 
   useEffect(() => {
     const tg = window.Telegram?.WebApp;
     tg?.ready();
     tg?.expand();
 
-    const params = new URLSearchParams(window.location.search);
-    const roomId = params.get('room');
-    if (!roomId) {
-      setStatus('Lokal rejim (Demo)');
-      return;
-    }
+    fetch('/api/config')
+      .then((r) => r.json())
+      .then((cfg) => {
+        if (cfg?.botUsername) setBotUsername(cfg.botUsername);
+      })
+      .catch(() => {});
+  }, []);
 
+  useEffect(() => {
+    if (!enabled || !roomId) return;
+
+    const tg = window.Telegram?.WebApp;
     const tgId = tg?.initDataUnsafe?.user?.id || 0;
     const name = encodeURIComponent(tg?.initDataUnsafe?.user?.first_name || 'Player');
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -50,15 +68,31 @@ export function useChessSocket(
     const ws = new WebSocket(wsUrl);
     wsRef.current = ws;
 
-    ws.onopen = () => setConnected(true);
-    ws.onclose = () => setConnected(false);
+    ws.onopen = () => {
+      setStatus('Xonaga ulandi. Do‘st kutilmoqda...');
+    };
+
+    ws.onclose = () => {
+      setOpponentJoined(false);
+    };
 
     ws.onmessage = (event) => {
       const data = JSON.parse(event.data);
       if (data.type === 'init') {
         setMyColor(data.color);
+        if (Array.isArray(data.moves) && data.moves.length > 0) {
+          onInitMoves(data.moves);
+        }
+        if (data.playersCount >= 2) {
+          setOpponentJoined(true);
+          setStatus('O‘yin boshlandi!');
+        } else {
+          setOpponentJoined(false);
+          setStatus('Do‘st kutilmoqda...');
+        }
       } else if (data.type === 'start') {
-        setStatus('O‘yin boshlandi');
+        setOpponentJoined(true);
+        setStatus('Raqib qo‘shildi! O‘yin boshlandi.');
       } else if (data.type === 'move') {
         onOpponentMove(data);
       } else if (data.type === 'rematch') {
@@ -66,8 +100,11 @@ export function useChessSocket(
       }
     };
 
-    return () => ws.close();
-  }, [onOpponentMove, onRematch]);
+    return () => {
+      ws.close();
+      wsRef.current = null;
+    };
+  }, [roomId, enabled, onInitMoves, onOpponentMove, onRematch]);
 
   const sendMove = (from: string, to: string, san: string, promotion = 'q') => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
@@ -94,5 +131,13 @@ export function useChessSocket(
     }
   };
 
-  return { myColor, status, connected, sendMove, sendRematch, sendGameOver };
+  return {
+    myColor,
+    status,
+    opponentJoined,
+    botUsername,
+    sendMove,
+    sendRematch,
+    sendGameOver,
+  };
 }

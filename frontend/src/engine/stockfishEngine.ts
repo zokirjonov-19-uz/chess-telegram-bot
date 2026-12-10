@@ -5,6 +5,18 @@ export interface PositionEval {
   secondBestMove?: EngineEval;
 }
 
+export type BotDifficulty = 'easy' | 'medium' | 'hard' | 'master';
+
+const BOT_LEVEL_CONFIG: Record<
+  BotDifficulty,
+  { skill: number; depth: number; movetime: number }
+> = {
+  easy: { skill: 1, depth: 2, movetime: 150 },
+  medium: { skill: 6, depth: 5, movetime: 300 },
+  hard: { skill: 12, depth: 9, movetime: 500 },
+  master: { skill: 20, depth: 14, movetime: 800 },
+};
+
 export class StockfishEngine {
   private worker: Worker;
   private isReady = false;
@@ -37,6 +49,37 @@ export class StockfishEngine {
     }
   }
 
+  /**
+   * Tanlangan qiyinlik darajasida Bot yurishini topish
+   */
+  public async getBotMove(
+    fen: string,
+    difficulty: BotDifficulty = 'medium'
+  ): Promise<string> {
+    await this.waitReady();
+    const cfg = BOT_LEVEL_CONFIG[difficulty];
+
+    return new Promise((resolve) => {
+      const onMessage = (e: MessageEvent<string>) => {
+        const line = typeof e.data === 'string' ? e.data : '';
+        if (line.startsWith('bestmove')) {
+          this.worker.removeEventListener('message', onMessage);
+          const parts = line.split(' ');
+          resolve(parts[1] || '');
+        }
+      };
+
+      this.worker.addEventListener('message', onMessage);
+      this.worker.postMessage('setoption name MultiPV value 1');
+      this.worker.postMessage(`setoption name Skill Level value ${cfg.skill}`);
+      this.worker.postMessage(`position fen ${fen}`);
+      this.worker.postMessage(`go depth ${cfg.depth} movetime ${cfg.movetime}`);
+    });
+  }
+
+  /**
+   * Game Review uchun maksimal kuchda MultiPV=2 tahlil
+   */
   public async evaluatePosition(fen: string, depth = 13): Promise<PositionEval> {
     await this.waitReady();
 
@@ -67,6 +110,8 @@ export class StockfishEngine {
       };
 
       this.worker.addEventListener('message', onMessage);
+      this.worker.postMessage('setoption name Skill Level value 20');
+      this.worker.postMessage('setoption name MultiPV value 2');
       this.worker.postMessage(`position fen ${fen}`);
       this.worker.postMessage(`go depth ${depth}`);
     });

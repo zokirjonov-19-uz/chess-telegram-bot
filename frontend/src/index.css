@@ -255,3 +255,133 @@ body {
   background: var(--accent);
   transition: width 0.2s ease;
 }
+
+.segment-tabs {
+  display: flex;
+  width: 100%;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.segment-btn {
+  flex: 1;
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  border-radius: 7px;
+  padding: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.segment-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.bot-panel,
+.invite-banner {
+  width: 100%;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.level-pill {
+  background: #1e1e1c;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.level-pill small {
+  font-size: 10px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.level-pill.active {
+  border-color: var(--accent);
+  background: #2f3b26;
+}
+
+.color-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.color-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.color-btns button {
+  background: #1e1e1c;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.color-btns button.active {
+  border-color: var(--accent);
+  background: #2f3b26;
+}
+
+.invite-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.invite-info small {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.btn-invite {
+  width: 100%;
+  background: #2b7de9;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bottom-btn-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}

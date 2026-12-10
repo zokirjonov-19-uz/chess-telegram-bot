@@ -3,6 +3,7 @@ import json
 import os
 import uuid
 from typing import Dict
+from urllib.parse import quote
 from aiohttp import web, WSMsgType
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import CommandStart
@@ -18,42 +19,66 @@ PORT = int(os.getenv("PORT", "8080"))
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
-# Xonalar holati: { room_id: {"players": [{"ws": ws, "tg_id": int, "name": str, "color": "w"|"b"|"spectator"}], "moves": []} }
+BOT_USERNAME = ""
 ROOMS: Dict[str, dict] = {}
 
 
-# --- 1. TELEGRAM BOT BUYRUQLARI ---
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message):
     args = message.text.split(maxsplit=1)
-    room_id = args[1].strip() if len(args) > 1 and args[1].strip() else uuid.uuid4().hex[:8]
+    raw_arg = args[1].strip() if len(args) > 1 else ""
+    room_id = raw_arg.replace("room_", "") if raw_arg else uuid.uuid4().hex[:8]
+
     game_url = f"{WEBAPP_URL}/?room={room_id}"
+    invite_link = f"https://t.me/{BOT_USERNAME}?start={room_id}" if BOT_USERNAME else game_url
+    share_text = "♟ Shaxmat o‘ynaymizmi? Xonaga qo‘shilish uchun havolani bosing:"
+    share_url = f"https://t.me/share/url?url={quote(invite_link)}&text={quote(share_text)}"
+
+    is_joining = bool(raw_arg)
+    btn_text = "♟ O‘yinga qo‘shilish (Web App)" if is_joining else "♟ O‘yinni boshlash (Web App)"
 
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [
             InlineKeyboardButton(
-                text="♟ O‘yinni boshlash (Web App)",
+                text=btn_text,
                 web_app=WebAppInfo(url=game_url),
             )
         ],
         [
             InlineKeyboardButton(
-                text="🤝 Do‘stni taklif qilish",
-                switch_inline_query=f"Shaxmat o'ynaymizmi? Xona: {room_id}",
+                text="🤝 Do‘stga havola yuborish",
+                url=share_url,
             )
         ],
     ])
 
+    status_line = (
+        f"🤝 <b>Siz xonaga taklif qilindingiz!</b>\n"
+        if is_joining
+        else f"♟ <b>Yangi shaxmat xonasi tayyor!</b>\n"
+    )
+
     await message.answer(
-        f"♟ <b>Chess Bot — Shaxmat xonasi tayyor!</b>\n"
-        f"Xona kodi: <code>{room_id}</code>\n\n"
-        f"O‘yinni boshlash uchun tugmani bosing yoki kodni do‘stingizga yuboring.",
+        f"{status_line}"
+        f"🔑 Xona kodi: <code>{room_id}</code>\n"
+        f"🔗 Taklif havolasi: <code>{invite_link}</code>\n\n"
+        f"O‘yinga kirish uchun pastdagi tugmani bosing:",
         reply_markup=kb,
         parse_mode="HTML",
     )
 
 
-# --- 2. MULTIPLAYER WEBSOCKET HANDLER ---
+async def config_handler(_request: web.Request):
+    return web.json_response({
+        "botUsername": BOT_USERNAME,
+        "webappUrl": WEBAPP_URL,
+    })
+
+
+async def health_handler(_request: web.Request):
+    return web.json_response({"status": "ok", "rooms": len(ROOMS)})
+
+
 async def chess_ws_handler(request: web.Request):
     room_id = request.match_info["room_id"]
     tg_id = int(request.query.get("tg_id", 0))
@@ -75,18 +100,25 @@ async def chess_ws_handler(request: web.Request):
     player = {"ws": ws, "tg_id": tg_id, "name": name, "color": color}
     room["players"].append(player)
 
+    players_info = [
+        {"name": p["name"], "color": p["color"]}
+        for p in room["players"]
+        if p["color"] in ("w", "b")
+    ]
+
     await ws.send_json({
         "type": "init",
         "color": color,
         "moves": room["moves"],
-        "playersCount": len(room["players"]),
+        "playersCount": len(players_info),
+        "players": players_info,
     })
 
     if "w" in {p["color"] for p in room["players"]} and "b" in {p["color"] for p in room["players"]}:
         await broadcast(room, {
             "type": "start",
             "message": "Raqib ulandi! O‘yin boshlandi.",
-            "players": [{"name": p["name"], "color": p["color"]} for p in room["players"] if p["color"] in ("w", "b")],
+            "players": players_info,
         })
 
     try:
@@ -119,10 +151,6 @@ async def chess_ws_handler(request: web.Request):
             ROOMS.pop(room_id, None)
 
     return ws
-
-
-async def health_handler(_request: web.Request):
-    return web.json_response({"status": "ok", "rooms": len(ROOMS)})
 
 
 async def broadcast(room: dict, payload: dict, exclude=None):
@@ -161,13 +189,17 @@ async def send_game_summary_to_telegram(room: dict, data: dict):
                 pass
 
 
-# --- 3. BOT VA WEB SERVERNI BIRGA ISHGA TUSHIRISH ---
 async def main():
+    global BOT_USERNAME
+    me = await bot.get_me()
+    BOT_USERNAME = me.username or ""
+    print(f"Bot aniqlandi: @{BOT_USERNAME}")
+
     app = web.Application()
     app.router.add_get("/health", health_handler)
+    app.router.add_get("/api/config", config_handler)
     app.router.add_get("/ws/{room_id}", chess_ws_handler)
 
-    # Agar frontend/dist mavjud bo'lsa, statik fayllarni ham to'g'ridan-to'g'ri uzatish mumkin
     dist_dir = os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")
     if os.path.isdir(dist_dir):
         async def index_handler(_request):
