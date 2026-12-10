@@ -28,6 +28,9 @@ interface UseChessSocketOptions {
   onInitMoves: (moves: IncomingMove[]) => void;
   onOpponentMove: (move: IncomingMove) => void;
   onOpponentResign?: (color: 'w' | 'b') => void;
+  onDrawOffer?: (fromName: string) => void;
+  onDrawAccept?: () => void;
+  onDrawDecline?: () => void;
   onRematch?: () => void;
 }
 
@@ -37,13 +40,40 @@ export function useChessSocket({
   onInitMoves,
   onOpponentMove,
   onOpponentResign,
+  onDrawOffer,
+  onDrawAccept,
+  onDrawDecline,
   onRematch,
 }: UseChessSocketOptions) {
   const wsRef = useRef<WebSocket | null>(null);
   const [myColor, setMyColor] = useState<'w' | 'b' | 'spectator'>('w');
   const [status, setStatus] = useState('Do‘st kutilmoqda...');
   const [opponentJoined, setOpponentJoined] = useState(false);
+  const [opponentName, setOpponentName] = useState('Raqib');
   const [botUsername, setBotUsername] = useState('');
+
+  // Callbacklarni refda saqlaymiz — WebSocket qayta ulanib panel qimirlamasligi uchun!
+  const callbacksRef = useRef({
+    onInitMoves,
+    onOpponentMove,
+    onOpponentResign,
+    onDrawOffer,
+    onDrawAccept,
+    onDrawDecline,
+    onRematch,
+  });
+
+  useEffect(() => {
+    callbacksRef.current = {
+      onInitMoves,
+      onOpponentMove,
+      onOpponentResign,
+      onDrawOffer,
+      onDrawAccept,
+      onDrawDecline,
+      onRematch,
+    };
+  });
 
   useEffect(() => {
     const tg = window.Telegram?.WebApp;
@@ -63,7 +93,8 @@ export function useChessSocket({
 
     const tg = window.Telegram?.WebApp;
     const tgId = tg?.initDataUnsafe?.user?.id || 0;
-    const name = encodeURIComponent(tg?.initDataUnsafe?.user?.first_name || 'Player');
+    const rawName = tg?.initDataUnsafe?.user?.first_name || 'Player';
+    const name = encodeURIComponent(rawName);
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/ws/${roomId}?tg_id=${tgId}&name=${name}`;
 
@@ -71,7 +102,7 @@ export function useChessSocket({
     wsRef.current = ws;
 
     ws.onopen = () => {
-      setStatus('Xonaga ulandi. Do‘st kutilmoqda...');
+      setStatus('Do‘st kutilmoqda...');
     };
 
     ws.onclose = () => {
@@ -80,27 +111,46 @@ export function useChessSocket({
 
     ws.onmessage = (event) => {
       const data = JSON.parse(event.data);
+      const cb = callbacksRef.current;
+
       if (data.type === 'init') {
         setMyColor(data.color);
+        if (Array.isArray(data.players)) {
+          const opp = data.players.find((p: { name: string; color: string }) => p.color !== data.color);
+          if (opp?.name) setOpponentName(decodeURIComponent(opp.name));
+        }
         if (Array.isArray(data.moves) && data.moves.length > 0) {
-          onInitMoves(data.moves);
+          cb.onInitMoves(data.moves);
         }
         if (data.playersCount >= 2) {
           setOpponentJoined(true);
-          setStatus('O‘yin boshlandi!');
+          setStatus('O‘yin boshlandi');
         } else {
           setOpponentJoined(false);
           setStatus('Do‘st kutilmoqda...');
         }
       } else if (data.type === 'start') {
         setOpponentJoined(true);
-        setStatus('Raqib qo‘shildi! O‘yin boshlandi.');
+        setStatus('Raqib ulandi');
+        if (Array.isArray(data.players)) {
+          setMyColor((curColor) => {
+            const opp = data.players.find((p: { name: string; color: string }) => p.color !== curColor);
+            if (opp?.name) setOpponentName(decodeURIComponent(opp.name));
+            return curColor;
+          });
+        }
       } else if (data.type === 'move') {
-        onOpponentMove(data);
+        cb.onOpponentMove(data);
       } else if (data.type === 'resign') {
-        onOpponentResign?.(data.color);
+        cb.onOpponentResign?.(data.color);
+      } else if (data.type === 'draw_offer') {
+        cb.onDrawOffer?.(decodeURIComponent(data.fromName || 'Raqib'));
+      } else if (data.type === 'draw_accept') {
+        cb.onDrawAccept?.();
+      } else if (data.type === 'draw_decline') {
+        cb.onDrawDecline?.();
       } else if (data.type === 'rematch') {
-        onRematch?.();
+        cb.onRematch?.();
       }
     };
 
@@ -108,7 +158,7 @@ export function useChessSocket({
       ws.close();
       wsRef.current = null;
     };
-  }, [roomId, enabled, onInitMoves, onOpponentMove, onOpponentResign, onRematch]);
+  }, [roomId, enabled]);
 
   const sendMove = (from: string, to: string, san: string, promotion = 'q') => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
@@ -119,6 +169,24 @@ export function useChessSocket({
   const sendResign = () => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'resign' }));
+    }
+  };
+
+  const sendDrawOffer = () => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'draw_offer' }));
+    }
+  };
+
+  const sendDrawAccept = () => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'draw_accept' }));
+    }
+  };
+
+  const sendDrawDecline = () => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'draw_decline' }));
     }
   };
 
@@ -145,10 +213,15 @@ export function useChessSocket({
     myColor,
     status,
     opponentJoined,
+    opponentName,
     botUsername,
     sendMove,
     sendResign,
+    sendDrawOffer,
+    sendDrawAccept,
+    sendDrawDecline,
     sendRematch,
     sendGameOver,
   };
 }
+

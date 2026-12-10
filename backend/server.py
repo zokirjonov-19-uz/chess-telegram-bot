@@ -89,6 +89,16 @@ async def chess_ws_handler(request: web.Request):
 
     room = ROOMS.setdefault(room_id, {"players": [], "moves": []})
 
+    # Agar bir xil tg_id qayta ulansa, eski yopilgan/uzilgan ulanishni tozalaymiz
+    if tg_id:
+        for existing in list(room["players"]):
+            if existing["tg_id"] == tg_id and existing["ws"] is not ws:
+                room["players"].remove(existing)
+                try:
+                    await existing["ws"].close()
+                except Exception:
+                    pass
+
     active_colors = {p["color"] for p in room["players"]}
     if "w" not in active_colors:
         color = "w"
@@ -140,6 +150,19 @@ async def chess_ws_handler(request: web.Request):
 
                 elif msg_type == "resign":
                     await broadcast(room, {"type": "resign", "color": color}, exclude=ws)
+
+                elif msg_type == "draw_offer":
+                    await broadcast(room, {
+                        "type": "draw_offer",
+                        "fromColor": color,
+                        "fromName": name,
+                    }, exclude=ws)
+
+                elif msg_type == "draw_accept":
+                    await broadcast(room, {"type": "draw_accept"}, exclude=ws)
+
+                elif msg_type == "draw_decline":
+                    await broadcast(room, {"type": "draw_decline"}, exclude=ws)
 
                 elif msg_type == "rematch":
                     room["moves"] = []
@@ -222,3 +245,4 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+

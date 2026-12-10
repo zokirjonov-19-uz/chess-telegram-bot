@@ -13,12 +13,14 @@ import { useChessSocket, IncomingMove } from './hooks/useChessSocket';
 import { GameReview } from './components/GameReview';
 import { EvalBar } from './components/EvalBar';
 import { MoveBadge, BADGE_META } from './components/MoveBadge';
-import { StockfishEngine, BotDifficulty } from './engine/stockfishEngine';
+import { StockfishEngine, BotDifficulty, PositionEval } from './engine/stockfishEngine';
 import {
   classifyMove,
   EngineEval,
   MoveRating,
 } from './engine/moveClassifier';
+
+const ADMIN_TG_ID = 7559431670;
 
 interface TimePreset {
   id: string;
@@ -132,14 +134,20 @@ interface LiveMoveBadgeRecord {
   moveNumber: number;
   color: 'w' | 'b';
   san: string;
+  from: Square;
   to: Square;
+  fenAfter: string;
   rating?: MoveRating;
+  evalWhiteCp?: number;
+  mateWhite?: number;
 }
 
 export default function App() {
   const initialUrlRoom = new URLSearchParams(window.location.search).get('room');
-  const tgUserName =
-    window.Telegram?.WebApp?.initDataUnsafe?.user?.first_name || 'Siz';
+  const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
+  const tgUserName = tgUser?.first_name || 'Siz';
+  const tgUserId = Number(tgUser?.id || 0);
+  const isAdmin = tgUserId === ADMIN_TG_ID;
 
   const [gameMode, setGameMode] = useState<'bot' | 'friend'>(
     initialUrlRoom ? 'friend' : 'bot'
@@ -153,6 +161,10 @@ export default function App() {
   const [timePresetId, setTimePresetId] = useState<string>('5+0');
   const [liveEvalEnabled, setLiveEvalEnabled] = useState<boolean>(true);
 
+  // Admin Auto-Play holati (faqat Admin ID: 7559431670 uchun)
+  const [autoPlayEnabled, setAutoPlayEnabled] = useState<boolean>(false);
+  const [isAutoThinking, setIsAutoThinking] = useState<boolean>(false);
+
   const selectedTimePreset = useMemo(
     () => TIME_PRESETS.find((t) => t.id === timePresetId) || TIME_PRESETS[0],
     [timePresetId]
@@ -162,6 +174,15 @@ export default function App() {
   const [screen, setScreen] = useState<'play' | 'review'>('play');
   const [gameResult, setGameResult] = useState<GameResultState | null>(null);
   const [showResultModal, setShowResultModal] = useState(false);
+
+  // Taslim / Durang tanlash oynasi va raqib durang taklifi
+  const [showResignDrawModal, setShowResignDrawModal] = useState(false);
+  const [incomingDrawFrom, setIncomingDrawFrom] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // Pastki yurishlar ro'yxatidan ma'lum bir yurishga qaytib ko'rish (null = jonli holat)
+  const [viewPly, setViewPly] = useState<number | null>(null);
+  const moveStripRef = useRef<HTMLDivElement | null>(null);
 
   const [whiteTime, setWhiteTime] = useState<number>(300);
   const [blackTime, setBlackTime] = useState<number>(300);
@@ -180,7 +201,18 @@ export default function App() {
 
   const botEngineRef = useRef<StockfishEngine | null>(null);
   const evalEngineRef = useRef<StockfishEngine | null>(null);
-  const evalJobIdRef = useRef<number>(0);
+  const autoEngineRef = useRef<StockfishEngine | null>(null);
+
+  // Har bir o'yin sessiyasi ID si va FEN kesh (barcha yurishlar baholanishi uchun!)
+  const gameSessionRef = useRef<number>(1);
+  const evalCacheRef = useRef<Map<string, PositionEval>>(new Map());
+
+  const showToast = useCallback((text: string) => {
+    setToastMsg(text);
+    window.setTimeout(() => {
+      setToastMsg((cur) => (cur === text ? null : cur));
+    }, 2600);
+  }, []);
 
   useEffect(() => {
     botEngineRef.current = new StockfishEngine();
@@ -188,12 +220,22 @@ export default function App() {
     return () => {
       botEngineRef.current?.terminate();
       evalEngineRef.current?.terminate();
+      autoEngineRef.current?.terminate();
     };
   }, []);
+
+  // Yangi yurish qo'shilganda yurishlar lentasini o'ngga siljitish
+  useEffect(() => {
+    if (viewPly === null && moveStripRef.current) {
+      moveStripRef.current.scrollLeft = moveStripRef.current.scrollWidth;
+    }
+  }, [liveBadges.length, viewPly]);
 
   const finishGame = useCallback((res: GameResultState) => {
     setGameResult(res);
     setShowResultModal(true);
+    setShowResignDrawModal(false);
+    setIncomingDrawFrom(null);
     setSelectedSquare(null);
     setLegalTargets([]);
     setHintArrow([]);
@@ -254,8 +296,10 @@ export default function App() {
     [finishGame]
   );
 
-  const evaluateLastMoveLive = useCallback(
+  // HAR BIR yurishni (ham sizniki, ham raqib/botniki) navbat bilan bexato tahlil qilish
+  const evaluateMoveInQueue = useCallback(
     async (
+      sessionId: number,
       fenBefore: string,
       fenAfter: string,
       playedUci: string,
@@ -264,30 +308,41 @@ export default function App() {
       openingLine: string
     ) => {
       if (!liveEvalEnabled) return;
-      const jobId = ++evalJobIdRef.current;
 
       if (!evalEngineRef.current) {
         evalEngineRef.current = new StockfishEngine();
       }
       const engine = evalEngineRef.current;
 
-      try {
-        const beforeRes = await engine.evaluatePosition(fenBefore, 10);
-        if (jobId !== evalJobIdRef.current) return;
+      const getCachedOrEval = async (fen: string): Promise<PositionEval> => {
+        const cached = evalCacheRef.current.get(fen);
+        if (cached) return cached;
 
-        const afterChess = new Chess(fenAfter);
-        let afterBest: EngineEval = { uci: '', cp: 0 };
-
-        if (afterChess.isCheckmate()) {
-          afterBest = { uci: '', mate: -1 };
-        } else if (afterChess.isDraw() || afterChess.isStalemate()) {
-          afterBest = { uci: '', cp: 0 };
-        } else {
-          const afterRes = await engine.evaluatePosition(fenAfter, 10);
-          if (jobId !== evalJobIdRef.current) return;
-          if (afterRes.bestMove) afterBest = afterRes.bestMove;
+        const tmp = new Chess(fen);
+        if (tmp.isCheckmate()) {
+          const val: PositionEval = { bestMove: { uci: '', mate: -1 } };
+          evalCacheRef.current.set(fen, val);
+          return val;
+        }
+        if (tmp.isDraw() || tmp.isStalemate()) {
+          const val: PositionEval = { bestMove: { uci: '', cp: 0 } };
+          evalCacheRef.current.set(fen, val);
+          return val;
         }
 
+        const res = await engine.evaluatePosition(fen, 10);
+        evalCacheRef.current.set(fen, res);
+        return res;
+      };
+
+      try {
+        const beforeRes = await getCachedOrEval(fenBefore);
+        if (sessionId !== gameSessionRef.current) return;
+
+        const afterRes = await getCachedOrEval(fenAfter);
+        if (sessionId !== gameSessionRef.current) return;
+
+        const afterBest: EngineEval = afterRes.bestMove ?? { uci: '', cp: 0 };
         const evalAfterPlayed: EngineEval = {
           uci: afterBest.uci,
           cp: afterBest.cp !== undefined ? -afterBest.cp : undefined,
@@ -324,11 +379,13 @@ export default function App() {
         setLiveMateWhite(whiteMate);
         setLiveBadges((prev) =>
           prev.map((item) =>
-            item.ply === plyIndex ? { ...item, rating } : item
+            item.ply === plyIndex
+              ? { ...item, rating, evalWhiteCp: whiteCp, mateWhite: whiteMate }
+              : item
           )
         );
       } catch {
-        // ignore
+        // Worker to'xtatilganda jim o'tkazamiz
       }
     },
     [liveEvalEnabled]
@@ -353,6 +410,7 @@ export default function App() {
         const plyIndex = history.length - 1;
         const openingLine = history.join(' ');
         const uci = from + to + (move.promotion ?? '');
+        const sessionId = gameSessionRef.current;
 
         if (selectedTimePreset.initialSec > 0 && selectedTimePreset.incrementSec > 0) {
           if (move.color === 'w') {
@@ -369,16 +427,20 @@ export default function App() {
             moveNumber: Math.floor(plyIndex / 2) + 1,
             color: move.color,
             san: move.san,
+            from,
             to,
+            fenAfter: next.fen(),
           },
         ]);
 
+        setViewPly(null);
         setSelectedSquare(null);
         setLegalTargets([]);
         setHintArrow([]);
 
         checkChessGameOver(next);
-        evaluateLastMoveLive(
+        evaluateMoveInQueue(
+          sessionId,
           fenBefore,
           next.fen(),
           uci,
@@ -392,7 +454,7 @@ export default function App() {
         return null;
       }
     },
-    [selectedTimePreset, checkChessGameOver, evaluateLastMoveLive]
+    [selectedTimePreset, checkChessGameOver, evaluateMoveInQueue]
   );
 
   useEffect(() => {
@@ -418,6 +480,7 @@ export default function App() {
     return () => window.clearInterval(interval);
   }, [game, screen, showSetup, gameResult, selectedTimePreset]);
 
+  // Bot yurishi
   useEffect(() => {
     if (gameMode !== 'bot' || screen !== 'play' || showSetup) return;
     if (gameResult !== null || game.isGameOver()) return;
@@ -463,12 +526,17 @@ export default function App() {
   const resetGame = useCallback(
     (presetOverride?: TimePreset) => {
       const preset = presetOverride || selectedTimePreset;
-      evalJobIdRef.current++;
+      gameSessionRef.current += 1;
+      evalCacheRef.current.clear();
       setGame(new Chess());
       setGameResult(null);
       setShowResultModal(false);
+      setShowResignDrawModal(false);
+      setIncomingDrawFrom(null);
       setScreen('play');
+      setViewPly(null);
       setIsBotThinking(false);
+      setIsAutoThinking(false);
       setSelectedSquare(null);
       setLegalTargets([]);
       setHintArrow([]);
@@ -499,7 +567,9 @@ export default function App() {
               moveNumber: Math.floor(ply / 2) + 1,
               color: mv.color,
               san: mv.san,
+              from: mv.from as Square,
               to: mv.to as Square,
+              fenAfter: synced.fen(),
             });
           }
         } catch {
@@ -507,6 +577,7 @@ export default function App() {
         }
       }
       setLiveBadges(badges);
+      setViewPly(null);
       setGame(synced);
       checkChessGameOver(synced);
     },
@@ -541,13 +612,38 @@ export default function App() {
     [finishGame]
   );
 
+  const handleDrawOfferReceived = useCallback((fromName: string) => {
+    setIncomingDrawFrom(fromName);
+  }, []);
+
+  const handleDrawAccepted = useCallback(() => {
+    finishGame({
+      winner: 'draw',
+      title: 'Durang!',
+      reason: 'O‘zaro kelishuv (Draw)',
+      kind: 'draw',
+    });
+  }, [finishGame]);
+
+  const handleDrawDeclined = useCallback(() => {
+    showToast('Raqib durang taklifini rad etdi');
+  }, [showToast]);
+
+  const handleRematchCb = useCallback(() => {
+    resetGame();
+  }, [resetGame]);
+
   const {
     myColor,
     status: socketStatus,
     opponentJoined,
+    opponentName,
     botUsername,
     sendMove,
     sendResign,
+    sendDrawOffer,
+    sendDrawAccept,
+    sendDrawDecline,
     sendRematch,
     sendGameOver,
   } = useChessSocket({
@@ -556,13 +652,91 @@ export default function App() {
     onInitMoves: handleInitMoves,
     onOpponentMove: handleOpponentMove,
     onOpponentResign: handleOpponentResign,
-    onRematch: () => resetGame(),
+    onDrawOffer: handleDrawOfferReceived,
+    onDrawAccept: handleDrawAccepted,
+    onDrawDecline: handleDrawDeclined,
+    onRematch: handleRematchCb,
   });
 
   const activeColor = gameMode === 'bot' ? playerBotColor : myColor;
 
+  // ADMIN AUTO-PLAY: Bot va Odam bilan o'yinda avtomatik eng kuchli yurish
+  useEffect(() => {
+    if (!isAdmin || !autoPlayEnabled) return;
+    if (screen !== 'play' || showSetup || gameResult !== null || game.isGameOver()) return;
+
+    const isMyTurn =
+      gameMode === 'bot'
+        ? game.turn() === playerBotColor
+        : myColor !== 'spectator' && game.turn() === myColor;
+
+    if (!isMyTurn) return;
+
+    let cancelled = false;
+    setIsAutoThinking(true);
+
+    const runAutoPlay = async () => {
+      try {
+        if (!autoEngineRef.current) {
+          autoEngineRef.current = new StockfishEngine();
+        }
+        const currentFen = game.fen();
+        const [evalRes] = await Promise.all([
+          autoEngineRef.current.evaluatePosition(currentFen, 13),
+          new Promise((r) => setTimeout(r, 250)),
+        ]);
+
+        const bestUci = evalRes.bestMove?.uci;
+        if (cancelled || !bestUci || bestUci.length < 4) return;
+
+        const from = bestUci.slice(0, 2) as Square;
+        const to = bestUci.slice(2, 4) as Square;
+        const promo = bestUci.length === 5 ? bestUci[4] : 'q';
+
+        let playedSan: string | null = null;
+        setGame((prev) => {
+          if (prev.fen() !== currentFen || prev.isGameOver()) return prev;
+          const applied = applyMoveToGame(prev, from, to, promo);
+          if (applied) {
+            playedSan = applied.san;
+            return applied.next;
+          }
+          return prev;
+        });
+
+        if (gameMode === 'friend' && playedSan) {
+          sendMove(from, to, playedSan, promo);
+        }
+      } finally {
+        if (!cancelled) setIsAutoThinking(false);
+      }
+    };
+
+    runAutoPlay();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isAdmin,
+    autoPlayEnabled,
+    game,
+    screen,
+    showSetup,
+    gameResult,
+    gameMode,
+    playerBotColor,
+    myColor,
+    applyMoveToGame,
+    sendMove,
+  ]);
+
+  const isViewingHistory = viewPly !== null && viewPly < liveBadges.length;
+
   const canPlayerMoveNow = () => {
-    if (gameResult !== null || game.isGameOver() || isBotThinking) return false;
+    if (isViewingHistory) return false;
+    if (gameResult !== null || game.isGameOver() || isBotThinking || isAutoThinking) {
+      return false;
+    }
     if (gameMode === 'friend') {
       if (myColor === 'spectator') return false;
       return game.turn() === myColor;
@@ -648,7 +822,8 @@ export default function App() {
     }
   };
 
-  const handleResign = () => {
+  const handleConfirmResign = () => {
+    setShowResignDrawModal(false);
     if (gameResult !== null) return;
     const loserColor: 'w' | 'b' = activeColor === 'b' ? 'b' : 'w';
     const winner: 'w' | 'b' = loserColor === 'w' ? 'b' : 'w';
@@ -661,8 +836,24 @@ export default function App() {
     });
   };
 
+  const handleOfferOrAgreeDraw = () => {
+    setShowResignDrawModal(false);
+    if (gameResult !== null) return;
+    if (gameMode === 'bot') {
+      finishGame({
+        winner: 'draw',
+        title: 'Durang!',
+        reason: 'Durang bilan yakunlandi',
+        kind: 'draw',
+      });
+    } else {
+      sendDrawOffer();
+      showToast('Raqibga durang taklif qilindi...');
+    }
+  };
+
   const handleHint = async () => {
-    if (!canPlayerMoveNow()) return;
+    if (gameMode !== 'bot' || !canPlayerMoveNow()) return;
     if (!evalEngineRef.current) evalEngineRef.current = new StockfishEngine();
     const res = await evalEngineRef.current.evaluatePosition(game.fen(), 11);
     const uci = res.bestMove?.uci;
@@ -671,7 +862,7 @@ export default function App() {
         [
           uci.slice(0, 2) as Square,
           uci.slice(2, 4) as Square,
-          'rgba(247, 198, 49, 0.9)',
+          'rgba(247, 198, 49, 0.92)',
         ],
       ]);
     }
@@ -689,45 +880,60 @@ export default function App() {
     }
     const newLen = next.history().length;
     setLiveBadges((prev) => prev.slice(0, newLen));
+    setViewPly(null);
     setSelectedSquare(null);
     setLegalTargets([]);
     setHintArrow([]);
     setGame(next);
   };
 
-  const historyVerbose = game.history({ verbose: true });
-  const lastMove = historyVerbose[historyVerbose.length - 1];
-  const lastBadge = liveBadges[liveBadges.length - 1];
+  // Ko'rsatilayotgan pozitsiya (jonli yoki tanlangan yurish)
+  const viewedRecord =
+    isViewingHistory && viewPly !== null ? liveBadges[viewPly] : liveBadges[liveBadges.length - 1];
+  const displayedFen =
+    isViewingHistory && viewedRecord ? viewedRecord.fenAfter : game.fen();
+  const displayedChess = useMemo(() => new Chess(displayedFen), [displayedFen]);
+
+  const displayedEvalCp =
+    isViewingHistory && viewedRecord?.evalWhiteCp !== undefined
+      ? viewedRecord.evalWhiteCp
+      : liveEvalWhiteCp;
+  const displayedMate =
+    isViewingHistory && viewedRecord
+      ? viewedRecord.mateWhite
+      : liveMateWhite;
 
   const customSquareStyles = useMemo(() => {
     const styles: Record<string, React.CSSProperties> = {};
 
-    if (lastMove) {
+    if (viewedRecord) {
       const tint =
-        lastBadge?.rating && liveEvalEnabled
-          ? BADGE_META[lastBadge.rating].squareTint
+        viewedRecord.rating && liveEvalEnabled
+          ? BADGE_META[viewedRecord.rating].squareTint
           : 'rgba(205, 210, 106, 0.52)';
-      styles[lastMove.from] = { backgroundColor: tint };
-      styles[lastMove.to] = { backgroundColor: tint };
+      styles[viewedRecord.from] = { backgroundColor: tint };
+      styles[viewedRecord.to] = { backgroundColor: tint };
     }
 
-    if (selectedSquare) {
+    if (!isViewingHistory && selectedSquare) {
       styles[selectedSquare] = {
         backgroundColor: 'rgba(255, 235, 80, 0.65)',
       };
     }
 
-    for (const target of legalTargets) {
-      styles[target.to] = {
-        ...styles[target.to],
-        backgroundImage: target.isCapture
-          ? 'radial-gradient(circle, transparent 58%, rgba(0, 0, 0, 0.34) 60%, rgba(0, 0, 0, 0.34) 74%, transparent 76%)'
-          : 'radial-gradient(circle, rgba(0, 0, 0, 0.28) 23%, transparent 25%)',
-      };
+    if (!isViewingHistory) {
+      for (const target of legalTargets) {
+        styles[target.to] = {
+          ...styles[target.to],
+          backgroundImage: target.isCapture
+            ? 'radial-gradient(circle, transparent 58%, rgba(0, 0, 0, 0.36) 60%, rgba(0, 0, 0, 0.36) 74%, transparent 76%)'
+            : 'radial-gradient(circle, rgba(0, 0, 0, 0.28) 23%, transparent 25%)',
+        };
+      }
     }
 
-    if (game.inCheck()) {
-      const kingSq = findKingSquare(game, game.turn());
+    if (displayedChess.inCheck()) {
+      const kingSq = findKingSquare(displayedChess, displayedChess.turn());
       if (kingSq) {
         styles[kingSq] = {
           backgroundImage:
@@ -737,15 +943,15 @@ export default function App() {
     }
 
     return styles;
-  }, [game, lastMove, lastBadge, liveEvalEnabled, selectedSquare, legalTargets]);
+  }, [displayedChess, viewedRecord, liveEvalEnabled, isViewingHistory, selectedSquare, legalTargets]);
 
   const overlayState: BoardOverlayState = useMemo(() => {
     const res: BoardOverlayState = {};
-    if (liveEvalEnabled && lastBadge?.rating && !gameResult) {
-      res.badgeSquare = lastBadge.to;
-      res.badgeRating = lastBadge.rating;
+    if (liveEvalEnabled && viewedRecord?.rating && (isViewingHistory || !gameResult)) {
+      res.badgeSquare = viewedRecord.to;
+      res.badgeRating = viewedRecord.rating;
     }
-    if (gameResult && gameResult.winner !== 'draw') {
+    if (!isViewingHistory && gameResult && gameResult.winner !== 'draw') {
       const winnerColor = gameResult.winner;
       const loserColor: 'w' | 'b' = winnerColor === 'w' ? 'b' : 'w';
       res.winnerKingSquare = findKingSquare(game, winnerColor);
@@ -758,11 +964,11 @@ export default function App() {
           : 'checkmate';
     }
     return res;
-  }, [liveEvalEnabled, lastBadge, gameResult, game]);
+  }, [liveEvalEnabled, viewedRecord, isViewingHistory, gameResult, game]);
 
-  const boardSize = Math.min(368, window.innerWidth - 20);
+  const boardSize = Math.min(364, window.innerWidth - 24);
   const currentBotMeta = DIFFICULTY_LABELS.find((d) => d.id === botLevel)!;
-  const materialDiff = getMaterialDiff(game);
+  const materialDiff = getMaterialDiff(displayedChess);
 
   const isBoardFlipped = activeColor === 'b';
   const topColor: 'w' | 'b' = isBoardFlipped ? 'w' : 'b';
@@ -771,7 +977,7 @@ export default function App() {
   const topName =
     gameMode === 'bot'
       ? `${currentBotMeta.name} (${currentBotMeta.elo})`
-      : 'Raqib';
+      : opponentName;
   const bottomName = tgUserName;
 
   const topTime = topColor === 'w' ? whiteTime : blackTime;
@@ -779,23 +985,54 @@ export default function App() {
   const topMat = topColor === 'w' ? materialDiff : -materialDiff;
   const bottomMat = bottomColor === 'w' ? materialDiff : -materialDiff;
 
+  const stepHistory = (dir: -1 | 1) => {
+    if (liveBadges.length === 0) return;
+    if (dir === -1) {
+      if (viewPly === null) {
+        setViewPly(Math.max(0, liveBadges.length - 2));
+      } else {
+        setViewPly(Math.max(0, viewPly - 1));
+      }
+    } else {
+      if (viewPly === null) return;
+      if (viewPly >= liveBadges.length - 1) {
+        setViewPly(null);
+      } else {
+        setViewPly(viewPly + 1);
+      }
+    }
+  };
+
   return (
     <div className="app-shell">
-      <header className="topbar">
+      {/* Yuqori sarlavha */}
+      <header className="topbar glass-panel">
         <div className="topbar-left">
           <span className="logo-pawn">♟</span>
-          <div>
+          <div className="topbar-text">
             <div className="topbar-title">Chess Bot</div>
             <div className="topbar-sub">
               {gameMode === 'bot'
-                ? isBotThinking
+                ? isAutoThinking
+                  ? '⚡ Auto tahlil qilmoqda...'
+                  : isBotThinking
                   ? `${currentBotMeta.name} o‘ylamoqda...`
                   : `Bot: ${currentBotMeta.name} (${currentBotMeta.elo})`
                 : `${socketStatus} • ${roomId}`}
             </div>
           </div>
         </div>
+
         <div className="topbar-actions">
+          {isAdmin && (
+            <button
+              className={`auto-chip ${autoPlayEnabled ? 'active' : ''}`}
+              onClick={() => setAutoPlayEnabled((v) => !v)}
+              title="Admin Auto-Play"
+            >
+              ⚡ AUTO
+            </button>
+          )}
           {screen === 'play' && (
             <button
               className="icon-chip"
@@ -815,9 +1052,39 @@ export default function App() {
         </div>
       </header>
 
+      {toastMsg && <div className="glass-toast">{toastMsg}</div>}
+
+      {/* Raqibdan kelgan durang taklifi banneri */}
+      {incomingDrawFrom && screen === 'play' && !gameResult && (
+        <div className="draw-offer-banner glass-panel">
+          <span>🤝 {incomingDrawFrom} durang taklif qildi</span>
+          <div className="draw-offer-actions">
+            <button
+              className="draw-accept-btn"
+              onClick={() => {
+                sendDrawAccept();
+                handleDrawAccepted();
+              }}
+            >
+              ✓ Qabul
+            </button>
+            <button
+              className="draw-decline-btn"
+              onClick={() => {
+                setIncomingDrawFrom(null);
+                sendDrawDecline();
+              }}
+            >
+              ✕ Rad
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* SOZLAMALAR EKRANI */}
       {screen === 'play' && showSetup ? (
         <div className="setup-screen">
-          <div className="segment-tabs">
+          <div className="segment-tabs glass-panel">
             <button
               className={`segment-btn ${gameMode === 'bot' ? 'active' : ''}`}
               onClick={() => setGameMode('bot')}
@@ -836,7 +1103,7 @@ export default function App() {
           </div>
 
           {gameMode === 'bot' ? (
-            <div className="card">
+            <div className="card glass-panel">
               <div className="card-title">🤖 BOT DARAJASI VA RANG</div>
               <div className="level-grid">
                 {DIFFICULTY_LABELS.map((lvl) => (
@@ -876,7 +1143,7 @@ export default function App() {
               </div>
             </div>
           ) : (
-            <div className="card">
+            <div className="card glass-panel">
               <div className="card-title">🤝 DO‘ST BILAN O‘YNASH</div>
               <div className="invite-info">
                 <span>Xona kodi: {roomId}</span>
@@ -888,7 +1155,7 @@ export default function App() {
             </div>
           )}
 
-          <div className="card">
+          <div className="card glass-panel">
             <div className="card-title">⏱ VAQT TANLASH</div>
             <button
               className={`time-full-btn ${timePresetId === 'none' ? 'active' : ''}`}
@@ -944,13 +1211,13 @@ export default function App() {
       ) : screen === 'play' ? (
         <div className="play-container">
           <EvalBar
-            evalWhiteCp={liveEvalWhiteCp}
-            mateIn={liveMateWhite}
+            evalWhiteCp={displayedEvalCp}
+            mateIn={displayedMate}
             orientation="horizontal"
           />
 
           {gameMode === 'friend' && !opponentJoined && (
-            <div className="mini-invite-row">
+            <div className="mini-invite-row glass-panel">
               <span>Xona: {roomId}</span>
               <button className="mini-invite-btn" onClick={handleInviteFriend}>
                 {copiedNotice ? '✅ Nusxalandi' : '🤝 Havola yuborish'}
@@ -958,6 +1225,7 @@ export default function App() {
             </div>
           )}
 
+          {/* Raqib paneli */}
           <div className="player-bar">
             <div className="player-bar-left">
               <div className="mini-avatar">
@@ -977,23 +1245,26 @@ export default function App() {
             )}
           </div>
 
+          {/* Shaxmat taxtasi */}
           <BoardOverlayContext.Provider value={overlayState}>
-            <div style={{ width: boardSize, height: boardSize, position: 'relative' }}>
+            <div className="board-glass-frame" style={{ width: boardSize + 8, height: boardSize + 8 }}>
               <Chessboard
                 boardWidth={boardSize}
-                position={game.fen()}
+                position={displayedFen}
                 boardOrientation={isBoardFlipped ? 'black' : 'white'}
+                arePiecesDraggable={!isViewingHistory && gameResult === null}
                 onPieceDrop={onDrop}
                 onSquareClick={onSquareClick}
                 customDarkSquareStyle={{ backgroundColor: '#769656' }}
                 customLightSquareStyle={{ backgroundColor: '#eeeed2' }}
                 customSquareStyles={customSquareStyles}
-                customArrows={hintArrow}
+                customArrows={isViewingHistory ? [] : hintArrow}
                 customSquare={CustomLiveSquare as any}
               />
             </div>
           </BoardOverlayContext.Provider>
 
+          {/* O'zingizning panelingiz */}
           <div className="player-bar">
             <div className="player-bar-left">
               <div className="mini-avatar self">♔</div>
@@ -1009,7 +1280,7 @@ export default function App() {
               </button>
               {selectedTimePreset.initialSec > 0 && (
                 <div
-                  className={`clock-box white-clock ${
+                  className={`clock-box ${
                     game.turn() === bottomColor && !gameResult ? 'active' : ''
                   } ${bottomTime < 15 ? 'low' : ''}`}
                 >
@@ -1019,54 +1290,98 @@ export default function App() {
             </div>
           </div>
 
+          {/* Bosiladigan yurishlar lentasi (oldingi yurishga qaytib ko'rish) */}
           {liveBadges.length > 0 && (
-            <div className="move-strip">
-              {liveBadges.map((m) => (
-                <div key={m.ply} className="move-pill live-pill">
-                  <span className="move-num">
-                    {m.color === 'w' ? `${m.moveNumber}.` : ''}
-                  </span>
-                  {m.rating && <MoveBadge type={m.rating} size={16} inline />}
-                  <span>{m.san}</span>
-                </div>
-              ))}
+            <div className="move-strip-wrap glass-panel">
+              <button
+                className="strip-nav-btn"
+                onClick={() => stepHistory(-1)}
+                disabled={viewPly === 0}
+              >
+                ◀
+              </button>
+              <div className="move-strip" ref={moveStripRef}>
+                {liveBadges.map((m, idx) => {
+                  const isActive =
+                    viewPly === null ? idx === liveBadges.length - 1 : viewPly === idx;
+                  return (
+                    <button
+                      key={m.ply}
+                      className={`move-pill ${isActive ? 'active' : ''}`}
+                      onClick={() =>
+                        setViewPly(idx === liveBadges.length - 1 ? null : idx)
+                      }
+                    >
+                      <span className="move-num">
+                        {m.color === 'w' ? `${m.moveNumber}.` : ''}
+                      </span>
+                      {m.rating && <MoveBadge type={m.rating} size={16} inline />}
+                      <span>{m.san}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                className="strip-nav-btn"
+                onClick={() => stepHistory(1)}
+                disabled={viewPly === null}
+              >
+                ▶
+              </button>
             </div>
           )}
 
-          <div className="bottom-dock">
+          {isViewingHistory && (
+            <button
+              className="return-live-btn"
+              onClick={() => setViewPly(null)}
+            >
+              ↩ Joriy yurishga qaytish
+            </button>
+          )}
+
+          {/* Pastki boshqaruv paneli: Odam bilan o'ynaganda Undo va Hint ko'rinmaydi! */}
+          <div
+            className={`bottom-dock glass-panel ${
+              gameMode === 'friend' ? 'cols-2' : 'cols-4'
+            }`}
+          >
             <button className="dock-btn" onClick={() => setShowSetup(true)}>
               <span>☰</span>
               <small>Yangi</small>
             </button>
             <button
               className="dock-btn"
-              onClick={handleResign}
+              onClick={() => setShowResignDrawModal(true)}
               disabled={gameResult !== null}
             >
               <span>🏳</span>
               <small>Taslim</small>
             </button>
-            <button
-              className="dock-btn"
-              onClick={handleHint}
-              disabled={!canPlayerMoveNow()}
-            >
-              <span>💡</span>
-              <small>Hint</small>
-            </button>
-            <button
-              className="dock-btn"
-              onClick={handleUndo}
-              disabled={
-                gameMode !== 'bot' ||
-                game.history().length === 0 ||
-                gameResult !== null ||
-                isBotThinking
-              }
-            >
-              <span>↩</span>
-              <small>Undo</small>
-            </button>
+            {gameMode === 'bot' && (
+              <>
+                <button
+                  className="dock-btn"
+                  onClick={handleHint}
+                  disabled={!canPlayerMoveNow()}
+                >
+                  <span>💡</span>
+                  <small>Hint</small>
+                </button>
+                <button
+                  className="dock-btn"
+                  onClick={handleUndo}
+                  disabled={
+                    game.history().length === 0 ||
+                    gameResult !== null ||
+                    isBotThinking
+                  }
+                >
+                  <span>↩</span>
+                  <small>Undo</small>
+                </button>
+              </>
+            )}
           </div>
 
           {gameResult && (
@@ -1086,21 +1401,25 @@ export default function App() {
               ? playerBotColor === 'w'
                 ? tgUserName
                 : currentBotMeta.name
-              : 'Oqlar'
+              : myColor === 'w'
+              ? tgUserName
+              : opponentName
           }
           blackName={
             gameMode === 'bot'
               ? playerBotColor === 'b'
                 ? tgUserName
                 : currentBotMeta.name
-              : 'Qoralar'
+              : myColor === 'b'
+              ? tgUserName
+              : opponentName
           }
           onShareToChat={(data) => {
             sendGameOver({
               winner: gameResult?.title || 'Yakuni',
               ...data,
             });
-            alert('Natija Telegram chatga yuborildi!');
+            showToast('Natija Telegram chatga yuborildi!');
           }}
           onRematch={() => {
             resetGame();
@@ -1109,9 +1428,43 @@ export default function App() {
         />
       )}
 
+      {/* TASLIM BO'LISH / DURANG TANLASH OYNASI */}
+      {showResignDrawModal && !gameResult && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setShowResignDrawModal(false)}
+        >
+          <div
+            className="result-modal glass-panel"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="modal-heading">O‘yinni yakunlash</h3>
+            <p className="result-reason">Quyidagilardan birini tanlang:</p>
+            <div className="modal-stack">
+              <button className="btn-danger" onClick={handleConfirmResign}>
+                🏳 Taslim bo‘lish (Resign)
+              </button>
+              <button className="btn-glass-accent" onClick={handleOfferOrAgreeDraw}>
+                🤝 {gameMode === 'friend' ? 'Durang taklif qilish' : 'Durang (Draw)'}
+              </button>
+              <button
+                className="btn-secondary"
+                onClick={() => setShowResignDrawModal(false)}
+              >
+                Bekor qilish
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* O'YIN TUGASHI NATIJA OYNASI */}
       {showResultModal && gameResult && (
         <div className="modal-backdrop" onClick={() => setShowResultModal(false)}>
-          <div className="result-modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="result-modal glass-panel"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="result-trophy">
               {gameResult.winner === 'draw' ? '🤝' : '🏆'}
             </div>
@@ -1150,3 +1503,4 @@ export default function App() {
     </div>
   );
 }
+
