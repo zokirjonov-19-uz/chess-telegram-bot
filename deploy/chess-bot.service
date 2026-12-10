@@ -1,0 +1,13 @@
+[Unit]
+Description=Chess Telegram Bot & WebSocket Server
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/var/www/chess-bot/backend
+ExecStart=/var/www/chess-bot/backend/venv/bin/python server.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
