@@ -12,10 +12,13 @@ import { Chessboard } from 'react-chessboard';
 import {
   CORE_LESSONS,
   CoreLesson,
-  LessonIconType,
   OPENINGS_52,
   OpeningLesson,
 } from '../data/learnData';
+import {
+  PuzzleItem,
+  getFallbackPuzzles,
+} from '../data/fallbackPuzzles';
 import {
   LearnProgress,
   loadLearnProgress,
@@ -32,93 +35,14 @@ type LearnSubView =
   | 'opening_play'
   | 'library';
 
-const LessonSvgIcon: React.FC<{ type: LessonIconType | 'check' }> = ({ type }) => {
-  switch (type) {
-    case 'check':
-      return (
-        <svg viewBox="0 0 24 24" className="stone-svg" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 13l4 4L19 7" />
-        </svg>
-      );
-    case 'rook':
-      return (
-        <svg viewBox="0 0 24 24" className="stone-svg" fill="currentColor">
-          <path d="M5 3h3v3h2.5V3h3v3H16V3h3v6l-2 2v7l2 2v2H5v-2l2-2v-7L5 9V3z" />
-        </svg>
-      );
-    case 'knight':
-      return (
-        <svg viewBox="0 0 24 24" className="stone-svg" fill="currentColor">
-          <path d="M19 20H5v-2h14v2zm-2-3H7c0-3 2-5 4-6.5L8.5 11 7 9.5 11.5 4c1 0 2.5.4 3.5 1.5l1.5-.5.5 2c1.5 1.5 2 4.5 1.5 7.5L17 17z" />
-        </svg>
-      );
-    case 'capture':
-      return (
-        <svg viewBox="0 0 24 24" className="stone-svg" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
-          <circle cx="12" cy="12" r="6" />
-          <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
-        </svg>
-      );
-    case 'crown':
-      return (
-        <svg viewBox="0 0 24 24" className="stone-svg" fill="currentColor">
-          <path d="M3 18h18v2H3v-2zm0-2L5 7l4.5 4L12 5l2.5 6L19 7l2 9H3z" />
-        </svg>
-      );
-    case 'castle':
-      return (
-        <svg viewBox="0 0 24 24" className="stone-svg" fill="currentColor">
-          <path d="M4 19h16v2H4v-2zm2-2V8h3V5h2v3h2V5h2v3h3v9h-4v-4h-4v4H6z" />
-        </svg>
-      );
-    case 'scale':
-      return (
-        <svg viewBox="0 0 24 24" className="stone-svg" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 3v17M5 20h14M4 8l8-2 8 2M4 8l-2 5h6L6 8m14 0l-2 5h6l-2-5" />
-        </svg>
-      );
-    case 'target':
-      return (
-        <svg viewBox="0 0 24 24" className="stone-svg" fill="none" stroke="currentColor" strokeWidth="2.2">
-          <circle cx="12" cy="12" r="8" />
-          <circle cx="12" cy="12" r="4" />
-          <circle cx="12" cy="12" r="1.2" fill="currentColor" />
-        </svg>
-      );
-    case 'shield':
-      return (
-        <svg viewBox="0 0 24 24" className="stone-svg" fill="currentColor">
-          <path d="M12 2L4 5v6c0 5.2 3.4 10 8 11 4.6-1 8-5.8 8-11V5l-8-3z" />
-        </svg>
-      );
-    case 'fork':
-      return (
-        <svg viewBox="0 0 24 24" className="stone-svg" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 20v-7m0 0L6 6m6 7l6-7M5 9V5h4M15 5h4v4" />
-        </svg>
-      );
-    case 'pin':
-      return (
-        <svg viewBox="0 0 24 24" className="stone-svg" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-          <path d="M4 20L20 4" />
-          <circle cx="8" cy="16" r="2.2" fill="currentColor" />
-          <circle cx="16" cy="8" r="2.2" fill="currentColor" />
-        </svg>
-      );
-    case 'bolt':
-      return (
-        <svg viewBox="0 0 24 24" className="stone-svg" fill="currentColor">
-          <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
-        </svg>
-      );
-    case 'trophy':
-      return (
-        <svg viewBox="0 0 24 24" className="stone-svg" fill="currentColor">
-          <path d="M6 3h12v3h3v3c0 2.2-1.8 4-4 4h-.5A6 6 0 0113 15.9V18h4v2H7v-2h4v-2.1A6 6 0 017.5 13H7c-2.2 0-4-1.8-4-4V6h3V3zm-1 5v1a2 2 0 002 2V8H5zm14 0h-2v3a2 2 0 002-2V8z" />
-        </svg>
-      );
-  }
-};
+const DECOR_PIECES = [
+  '/learn/pawn-3d.png',
+  '/learn/rook-3d.png',
+  '/learn/knight-3d.png',
+  '/learn/bishop-3d.png',
+  '/learn/queen-3d.png',
+  '/learn/king-3d.png',
+];
 
 interface LearnOverlayState {
   badgeSquare?: Square;
@@ -207,6 +131,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
   const [progress, setProgress] = useState<LearnProgress>(() => loadLearnProgress());
   const [subView, setSubView] = useState<LearnSubView>('roadmap');
   const [menuSheetOpen, setMenuSheetOpen] = useState<boolean>(false);
+  const [activeSectionTab, setActiveSectionTab] = useState<number>(1);
 
   const nextCoreLesson = useMemo(() => {
     return (
@@ -221,19 +146,27 @@ export const LearnView: React.FC<LearnViewProps> = ({
     [focusedLessonId, nextCoreLesson]
   );
 
+  // Active 10-task lesson state
   const [activeLesson, setActiveLesson] = useState<CoreLesson>(CORE_LESSONS[0]);
-  const [chIdx, setChIdx] = useState<number>(0);
-  const [chStatus, setChStatus] = useState<'playing' | 'correct' | 'wrong'>('playing');
+  const [lessonTasks, setLessonTasks] = useState<PuzzleItem[]>([]);
+  const [loadingTasks, setLoadingTasks] = useState<boolean>(false);
+  const [taskIdx, setTaskIdx] = useState<number>(0);
+  const [taskMoveIdx, setTaskMoveIdx] = useState<number>(1);
+  const [taskColor, setTaskColor] = useState<'w' | 'b'>('w');
+  const [chStatus, setChStatus] = useState<'setup' | 'playing' | 'correct' | 'wrong'>('playing');
   const [lessonCompletedModal, setLessonCompletedModal] = useState<boolean>(false);
   const [mistakesInLesson, setMistakesInLesson] = useState<number>(0);
 
+  // Active opening state
   const [activeOpening, setActiveOpening] = useState<OpeningLesson>(OPENINGS_52[0]);
   const [openingFilter, setOpeningFilter] = useState<string>('all');
   const [openingSearch, setOpeningSearch] = useState<string>('');
   const [openingPly, setOpeningPly] = useState<number>(0);
   const [openingStepDone, setOpeningStepDone] = useState<boolean>(false);
 
+  // Shared interactive board state
   const [chess, setChess] = useState<Chess>(() => new Chess());
+  const [lastMoveSq, setLastMoveSq] = useState<{ from: Square; to: Square } | null>(null);
   const [coachTitle, setCoachTitle] = useState<string>('');
   const [coachText, setCoachText] = useState<string>('');
   const [hintStep, setHintStep] = useState<0 | 1 | 2>(0);
@@ -254,50 +187,116 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
   useEffect(() => () => clearTimer(), [clearTimer]);
 
-  const loadChallenge = useCallback(
-    (lesson: CoreLesson, index: number) => {
+  // Fetch 10 tasks for a lesson from /api/learn/lesson (SQLite 10,045 puzzles) + fallback
+  const fetchLessonTasks = useCallback(async (lesson: CoreLesson): Promise<PuzzleItem[]> => {
+    try {
+      const res = await fetch(
+        `/api/learn/lesson?min_elo=${lesson.minElo}&max_elo=${lesson.maxElo}&themes=${encodeURIComponent(
+          lesson.themes
+        )}&count=10`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.challenges) && data.challenges.length > 0) {
+          return data.challenges.slice(0, 10);
+        }
+      }
+    } catch {
+      // fallback below
+    }
+    const tags = lesson.themes.split(',').map((t) => t.trim()).filter(Boolean);
+    const fb = getFallbackPuzzles(lesson.minElo, lesson.maxElo, [], tags);
+    const out: PuzzleItem[] = [];
+    while (out.length < 10 && fb.length > 0) {
+      out.push(...fb);
+    }
+    return out.slice(0, 10);
+  }, []);
+
+  // Load task #index into board (animate opponent's setup move moves[0])
+  const loadTask = useCallback(
+    (tasks: PuzzleItem[], index: number, lesson: CoreLesson) => {
       clearTimer();
-      const ch = lesson.challenges[index];
-      const b = new Chess(ch.fen);
-      setActiveLesson(lesson);
-      setChIdx(index);
-      setChess(b);
-      setChStatus('playing');
+      const item = tasks[index];
+      if (!item) return;
+
+      const base = new Chess(item.fen);
+      const moves = item.moves.trim().split(/\s+/);
+      const setupUci = moves[0];
+      const solverColor: 'w' | 'b' = base.turn() === 'w' ? 'b' : 'w';
+
+      setTaskIdx(index);
+      setTaskColor(solverColor);
+      setChess(base);
+      setLastMoveSq(null);
+      setChStatus('setup');
       setOverlay({});
       setSelectedSq(null);
       setLegalTargets([]);
       setHintStep(0);
       setHintSquare(null);
-      setCoachTitle(b.turn() === 'w' ? '⬜ Oqlar yuradi' : '⬛ Qoralar yuradi');
-      setCoachText(ch.coach);
+      setHintArrow([]);
+      setCoachTitle(solverColor === 'w' ? '⬜ Oqlar yuradi' : '⬛ Qoralar yuradi');
+      setCoachText(`${lesson.title} — ${item.title || 'Eng kuchli yurishni toping!'}`);
 
-      if (ch.showArrow && ch.moveUci.length >= 4) {
-        setHintArrow([
-          [
-            ch.moveUci.slice(0, 2) as Square,
-            ch.moveUci.slice(2, 4) as Square,
-            'rgba(245, 166, 35, 0.92)',
-          ],
-        ]);
+      if (setupUci && setupUci.length >= 4) {
+        timerRef.current = window.setTimeout(() => {
+          const afterSetup = new Chess(item.fen);
+          const from = setupUci.slice(0, 2) as Square;
+          const to = setupUci.slice(2, 4) as Square;
+          const promo = setupUci.length === 5 ? setupUci[4] : 'q';
+          try {
+            afterSetup.move({ from, to, promotion: promo });
+            setChess(afterSetup);
+            setLastMoveSq({ from, to });
+            setTaskMoveIdx(1);
+            setChStatus('playing');
+            // First task of lesson 1-3 gets a gentle guide arrow
+            if (index === 0 && lesson.number <= 3 && moves[1] && moves[1].length >= 4) {
+              setHintArrow([
+                [
+                  moves[1].slice(0, 2) as Square,
+                  moves[1].slice(2, 4) as Square,
+                  'rgba(245, 166, 35, 0.92)',
+                ],
+              ]);
+            }
+          } catch {
+            setTaskMoveIdx(1);
+            setChStatus('playing');
+          }
+        }, 360);
       } else {
-        setHintArrow([]);
+        setTaskMoveIdx(0);
+        setChStatus('playing');
       }
     },
     [clearTimer]
   );
 
-  const openLessonIntro = (lesson: CoreLesson) => {
+  const openLessonIntro = async (lesson: CoreLesson) => {
     setActiveLesson(lesson);
     setMenuSheetOpen(false);
     setLessonCompletedModal(false);
     setSubView('lesson_intro');
+    setLoadingTasks(true);
+    const tasks = await fetchLessonTasks(lesson);
+    setLessonTasks(tasks);
+    setLoadingTasks(false);
   };
 
-  const beginCoreLesson = (lesson: CoreLesson) => {
+  const beginCoreLesson = async (lesson: CoreLesson) => {
     setMistakesInLesson(0);
     setLessonCompletedModal(false);
+    let tasks = lessonTasks;
+    if (tasks.length === 0 || activeLesson.id !== lesson.id) {
+      setLoadingTasks(true);
+      tasks = await fetchLessonTasks(lesson);
+      setLessonTasks(tasks);
+      setLoadingTasks(false);
+    }
     setSubView('lesson_play');
-    loadChallenge(lesson, 0);
+    loadTask(tasks, 0, lesson);
   };
 
   const startOpeningPractice = useCallback(
@@ -309,6 +308,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
       setLessonCompletedModal(false);
       setMistakesInLesson(0);
       setOverlay({});
+      setLastMoveSq(null);
       setSelectedSq(null);
       setLegalTargets([]);
       setHintStep(0);
@@ -344,6 +344,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
             promotion: wUci.length === 5 ? wUci[4] : 'q',
           });
           setChess(afterWhite);
+          setLastMoveSq({ from: wUci.slice(0, 2) as Square, to: wUci.slice(2, 4) as Square });
           setOpeningPly(1);
           const bUci = op.moves[1];
           setCoachTitle('⬛ Qoralar yuradi');
@@ -365,9 +366,12 @@ export const LearnView: React.FC<LearnViewProps> = ({
     if (chStatus !== 'playing' || lessonCompletedModal) return false;
 
     if (subView === 'lesson_play') {
-      const ch = activeLesson.challenges[chIdx];
-      if (!ch) return false;
-      const expected = ch.moveUci;
+      const item = lessonTasks[taskIdx];
+      if (!item) return false;
+      const moves = item.moves.trim().split(/\s+/);
+      const expected = moves[taskMoveIdx];
+      if (!expected) return false;
+
       const promo = expected.length === 5 ? expected[4] : 'q';
       const nextBoard = new Chess(chess.fen());
       let mv;
@@ -385,28 +389,58 @@ export const LearnView: React.FC<LearnViewProps> = ({
         nextBoard.isCheckmate();
 
       setChess(nextBoard);
+      setLastMoveSq({ from, to });
       setHintArrow([]);
       setHintSquare(null);
       setSelectedSq(null);
       setLegalTargets([]);
 
-      if (isMatch) {
+      if (!isMatch) {
+        setMistakesInLesson((m) => m + 1);
+        setChStatus('wrong');
+        setOverlay({ badgeSquare: to, badgeKind: 'wrong' });
+        setCoachTitle(`${mv.san} noto‘g‘ri`);
+        setCoachText('Bu yurish eng kuchli emas — qayta urinib ko‘ring yoki Hint bosing!');
+        return true;
+      }
+
+      setOverlay({ badgeSquare: to, badgeKind: 'correct' });
+      const nextMIdx = taskMoveIdx + 1;
+
+      if (nextBoard.isCheckmate() || nextMIdx >= moves.length) {
         setChStatus('correct');
-        setOverlay({ badgeSquare: to, badgeKind: 'correct' });
         setCoachTitle(`${mv.san} to‘g‘ri!`);
         setCoachText(
-          chIdx + 1 >= activeLesson.challenges.length
-            ? 'Tabriklaymiz! Barcha topshiriqlarni muvaffaqiyatli bajardingiz!'
+          taskIdx + 1 >= lessonTasks.length
+            ? 'Tabriklaymiz! Barcha 10 ta topshiriqni muvaffaqiyatli yakunladingiz!'
             : 'Barakalla! Keyingi topshiriqqa o‘ting.'
         );
         return true;
       }
 
-      setMistakesInLesson((m) => m + 1);
-      setChStatus('wrong');
-      setOverlay({ badgeSquare: to, badgeKind: 'wrong' });
-      setCoachTitle(`${mv.san} noto‘g‘ri`);
-      setCoachText(ch.wrongHint);
+      // Multi-move puzzle: play opponent's reply
+      setCoachTitle(`${mv.san} to‘g‘ri!`);
+      setCoachText('Raqib javob qaytarmoqda...');
+      const replyUci = moves[nextMIdx];
+      timerRef.current = window.setTimeout(() => {
+        const afterReply = new Chess(nextBoard.fen());
+        const rFrom = replyUci.slice(0, 2) as Square;
+        const rTo = replyUci.slice(2, 4) as Square;
+        const rPromo = replyUci.length === 5 ? replyUci[4] : 'q';
+        try {
+          afterReply.move({ from: rFrom, to: rTo, promotion: rPromo });
+          setChess(afterReply);
+          setLastMoveSq({ from: rFrom, to: rTo });
+          setOverlay({});
+          setTaskMoveIdx(nextMIdx + 1);
+          setHintStep(0);
+          setCoachTitle(taskColor === 'w' ? '⬜ Oqlar yuradi' : '⬛ Qoralar yuradi');
+          setCoachText('Ajoyib! Kombinatsiyani davom ettiring.');
+        } catch {
+          setChStatus('correct');
+        }
+      }, 380);
+
       return true;
     }
 
@@ -429,6 +463,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
         (expected.length === 4 && from + to === expected);
 
       setChess(nextBoard);
+      setLastMoveSq({ from, to });
       setHintArrow([]);
       setHintSquare(null);
       setSelectedSq(null);
@@ -461,12 +496,15 @@ export const LearnView: React.FC<LearnViewProps> = ({
       const replyUci = activeOpening.moves[nextPly];
       timerRef.current = window.setTimeout(() => {
         const afterReply = new Chess(nextBoard.fen());
+        const rFrom = replyUci.slice(0, 2) as Square;
+        const rTo = replyUci.slice(2, 4) as Square;
         afterReply.move({
-          from: replyUci.slice(0, 2) as Square,
-          to: replyUci.slice(2, 4) as Square,
+          from: rFrom,
+          to: rTo,
           promotion: replyUci.length === 5 ? replyUci[4] : 'q',
         });
         setChess(afterReply);
+        setLastMoveSq({ from: rFrom, to: rTo });
         setOverlay({});
 
         const afterReplyPly = nextPly + 1;
@@ -507,7 +545,23 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
   const handleRetryCurrent = () => {
     if (subView === 'lesson_play') {
-      loadChallenge(activeLesson, chIdx);
+      const item = lessonTasks[taskIdx];
+      if (!item) return;
+      const moves = item.moves.trim().split(/\s+/);
+      const b = new Chess(item.fen);
+      for (let i = 0; i < taskMoveIdx; i++) {
+        const u = moves[i];
+        b.move({
+          from: u.slice(0, 2) as Square,
+          to: u.slice(2, 4) as Square,
+          promotion: u.length === 5 ? u[4] : 'q',
+        });
+      }
+      setChess(b);
+      setChStatus('playing');
+      setOverlay({});
+      setCoachTitle(taskColor === 'w' ? '⬜ Oqlar yuradi' : '⬛ Qoralar yuradi');
+      setCoachText(`${activeLesson.title} — qayta urinib ko‘ring!`);
     } else if (subView === 'opening_play') {
       const b = new Chess();
       for (let i = 0; i < openingPly; i++) {
@@ -532,10 +586,13 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
   const handleHint = () => {
     if (chStatus !== 'playing') return;
-    const expected =
-      subView === 'lesson_play'
-        ? activeLesson.challenges[chIdx]?.moveUci
-        : activeOpening.moves[openingPly];
+    let expected = '';
+    if (subView === 'lesson_play') {
+      const item = lessonTasks[taskIdx];
+      expected = item ? item.moves.trim().split(/\s+/)[taskMoveIdx] || '' : '';
+    } else if (subView === 'opening_play') {
+      expected = activeOpening.moves[openingPly] || '';
+    }
     if (!expected || expected.length < 4) return;
     const from = expected.slice(0, 2) as Square;
     const to = expected.slice(2, 4) as Square;
@@ -554,8 +611,8 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
   const handleNextOrFinish = () => {
     if (subView === 'lesson_play') {
-      if (chIdx + 1 < activeLesson.challenges.length) {
-        loadChallenge(activeLesson, chIdx + 1);
+      if (taskIdx + 1 < lessonTasks.length) {
+        loadTask(lessonTasks, taskIdx + 1, activeLesson);
       } else {
         const updated = markLessonCompleted(activeLesson.id);
         setProgress(updated);
@@ -591,6 +648,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
   const customSquareStyles = useMemo(() => {
     const styles: Record<string, React.CSSProperties> = {};
+    if (lastMoveSq) {
+      styles[lastMoveSq.from] = { backgroundColor: 'rgba(205, 210, 106, 0.45)' };
+      styles[lastMoveSq.to] = { backgroundColor: 'rgba(205, 210, 106, 0.56)' };
+    }
     if (hintSquare) {
       styles[hintSquare] = {
         backgroundColor: 'rgba(245, 166, 35, 0.72)',
@@ -609,26 +670,34 @@ export const LearnView: React.FC<LearnViewProps> = ({
       };
     }
     return styles;
-  }, [hintSquare, selectedSq, legalTargets]);
+  }, [lastMoveSq, hintSquare, selectedSq, legalTargets]);
 
   const boardSize = Math.min(364, window.innerWidth - 24);
   const openingsPercent = Math.round(
     (progress.completedOpenings.length / OPENINGS_52.length) * 100
   );
 
-  // ==================== 1. ISOMETRIC STEPPING-STONE ROADMAP ====================
+  // ==================== 1. AUTHENTIC CHESS.COM 2:1 ISOMETRIC ROADMAP ====================
   if (subView === 'roadmap') {
-    const sections = [1, 2, 3, 4];
+    const sectionLessons = CORE_LESSONS.filter((l) => l.section === activeSectionTab);
+    const secMeta = sectionLessons[0] || CORE_LESSONS[0];
+    const secDone = sectionLessons.filter((l) =>
+      progress.completedLessons.includes(l.id)
+    ).length;
+
     return (
       <div className="learn-shell roadmap-page">
+        {/* Top Coach Speech Bubble with Real Coach Portrait */}
         <div className="coach-row">
-          <div className="coach-avatar">🧑‍🏫</div>
+          <div className="coach-avatar-img-wrap">
+            <img src="/learn/coach.png" alt="Coach" className="coach-avatar-img" />
+          </div>
           <div className="coach-bubble">
             <div className="coach-bubble-head">
-              <span className="coach-move-title">{focusedLesson.title}</span>
-              <span className="coach-eval-pill pos">
-                {focusedLesson.challenges.length} topshiriq
+              <span className="coach-move-title">
+                {focusedLesson.number}. {focusedLesson.title}
               </span>
+              <span className="coach-eval-pill pos">10 vazifa</span>
             </div>
             <div className="coach-text">
               {menuSheetOpen
@@ -638,68 +707,114 @@ export const LearnView: React.FC<LearnViewProps> = ({
           </div>
         </div>
 
-        <div className="iso-map-container">
-          {sections.map((secNum) => {
-            const secLessons = CORE_LESSONS.filter((l) => l.section === secNum);
-            const secMeta = secLessons[0];
-            if (!secMeta) return null;
-            const secDone = secLessons.filter((l) =>
-              progress.completedLessons.includes(l.id)
-            ).length;
-
-            return (
-              <div key={secNum} className={`iso-section theme-${secMeta.theme}`}>
-                <div className="iso-section-head">
-                  <span className="iso-section-badge">{secNum}-BO‘LIM</span>
-                  <span className="iso-section-title">{secMeta.sectionTitle}</span>
-                  <span className="iso-section-count">
-                    {secDone}/{secLessons.length}
-                  </span>
-                </div>
-
-                <div className="iso-track">
-                  {secLessons.map((ls, idx) => {
-                    const isDone = progress.completedLessons.includes(ls.id);
-                    const isNext = ls.id === nextCoreLesson.id;
-                    const isFocused = ls.id === focusedLesson.id;
-                    const posClass =
-                      idx % 3 === 0
-                        ? 'pos-center'
-                        : idx % 3 === 1
-                        ? 'pos-right'
-                        : 'pos-left';
-
-                    return (
-                      <div key={ls.id} className={`iso-node-row ${posClass}`}>
-                        <button
-                          className={`iso-diamond theme-${ls.theme} ${
-                            isDone ? 'done' : ''
-                          } ${isNext ? 'is-next' : ''} ${
-                            isFocused ? 'focused' : ''
-                          }`}
-                          onClick={() => {
-                            if (focusedLessonId === ls.id) {
-                              openLessonIntro(ls);
-                            } else {
-                              setFocusedLessonId(ls.id);
-                            }
-                          }}
-                        >
-                          {isNext && <span className="iso-next-pill">Keyingi</span>}
-                          <div className="iso-diamond-inner">
-                            <LessonSvgIcon type={isDone ? 'check' : ls.iconType} />
-                          </div>
-                        </button>
-                        <div className="iso-node-label">{ls.title}</div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
+        {/* 4 Section Tabs (each has 20 lessons x 10 tasks = 200 tasks!) */}
+        <div className="sec-tabs-row">
+          {[
+            { id: 1, label: '1. O‘rganish', theme: 'teal' },
+            { id: 2, label: '2. Asoslar', theme: 'green' },
+            { id: 3, label: '3. Taktika', theme: 'amber' },
+            { id: 4, label: '4. Master', theme: 'purple' },
+          ].map((t) => (
+            <button
+              key={t.id}
+              className={`sec-tab-pill theme-${t.theme} ${
+                activeSectionTab === t.id ? 'active' : ''
+              }`}
+              onClick={() => {
+                setActiveSectionTab(t.id);
+                const firstInSec =
+                  CORE_LESSONS.find(
+                    (l) => l.section === t.id && !progress.completedLessons.includes(l.id)
+                  ) || CORE_LESSONS.find((l) => l.section === t.id);
+                if (firstInSec) setFocusedLessonId(firstInSec.id);
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
 
+        {/* True 2:1 Isometric Chessboard Stepping-Stone Path */}
+        <div className={`chesscom-iso-stage theme-${secMeta.theme}`}>
+          {/* Isometric Checkerboard Pattern Layer */}
+          <div className="chesscom-iso-grid-bg" />
+
+          <div className="chesscom-iso-track">
+            {sectionLessons.map((ls, idx) => {
+              const isDone = progress.completedLessons.includes(ls.id);
+              const isNext = ls.id === nextCoreLesson.id;
+              const isFocused = ls.id === focusedLesson.id;
+
+              // Chess.com zig-zag: left -> center -> right -> center
+              const pattern = idx % 4;
+              const tilePos =
+                pattern === 0
+                  ? 'col-left'
+                  : pattern === 1
+                  ? 'col-center'
+                  : pattern === 2
+                  ? 'col-right'
+                  : 'col-center';
+
+              // Place upright 3D glossy white chess piece on the opposite empty square every 2nd row
+              const show3DPiece = idx % 2 === 0;
+              const pieceSide = pattern === 0 ? 'decor-right' : 'decor-left';
+              const pieceImg = DECOR_PIECES[(idx / 2 + activeSectionTab) % DECOR_PIECES.length];
+
+              return (
+                <div key={ls.id} className="chesscom-iso-row">
+                  {show3DPiece && (
+                    <img
+                      src={pieceImg}
+                      alt=""
+                      className={`iso-3d-piece ${pieceSide}`}
+                      loading="lazy"
+                    />
+                  )}
+
+                  <div className={`iso-tile-slot ${tilePos}`}>
+                    {isNext && <div className="chesscom-next-bubble">Keyingi</div>}
+                    <button
+                      className={`chesscom-iso-tile theme-${ls.theme} ${
+                        isDone ? 'done' : ''
+                      } ${isNext ? 'is-next' : ''} ${
+                        isFocused ? 'focused' : ''
+                      }`}
+                      onClick={() => {
+                        if (focusedLessonId === ls.id) {
+                          openLessonIntro(ls);
+                        } else {
+                          setFocusedLessonId(ls.id);
+                        }
+                      }}
+                      aria-label={ls.title}
+                    >
+                      <span className="chesscom-tile-surface">
+                        {isDone ? (
+                          <span className="tile-done-check">✓</span>
+                        ) : (
+                          <img
+                            src={`/learn/icons/icon-${ls.iconKey}.png`}
+                            alt=""
+                            className="chesscom-tile-icon"
+                            loading="lazy"
+                          />
+                        )}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="chesscom-section-footer">
+            <span>{secMeta.sectionTitle}</span>
+            <small>{secDone}/20 dars</small>
+          </div>
+        </div>
+
+        {/* Mundarija Sheet */}
         {menuSheetOpen && (
           <div className="learn-sheet-floating glass-panel">
             <button
@@ -709,7 +824,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 onPlayCoach();
               }}
             >
-              <span className="sheet-ico">🧑‍🏫</span>
+              <img src="/learn/coach.png" alt="" className="sheet-coach-img" />
               <div>
                 <strong>Murabbiy bilan o‘ynash (Play Coach)</strong>
                 <small>Jonli tahlil va maslahatlar bilan o‘yin</small>
@@ -739,13 +854,14 @@ export const LearnView: React.FC<LearnViewProps> = ({
             >
               <span className="sheet-ico">📚</span>
               <div>
-                <strong>Darslar kutubxonasi ({CORE_LESSONS.length} ta dars)</strong>
-                <small>Jami 74 ta interaktiv topshiriq</small>
+                <strong>Darslar kutubxonasi (80 ta dars)</strong>
+                <small>4 bo‘lim × 20 dars × 10 vazifa = 800 topshiriq</small>
               </div>
             </button>
           </div>
         )}
 
+        {/* Fixed Action Bar above Bottom Lobby Nav */}
         <div className="learn-sticky-bar">
           <button
             className="learn-menu-toggle"
@@ -759,8 +875,8 @@ export const LearnView: React.FC<LearnViewProps> = ({
             onClick={() => openLessonIntro(focusedLesson)}
           >
             {focusedLesson.id === nextCoreLesson.id
-              ? `▶ Keyingi dars`
-              : `▶ Boshlash: ${focusedLesson.title}`}
+              ? '▶ Keyingi dars'
+              : `▶ ${focusedLesson.number}. ${focusedLesson.title}`}
           </button>
         </div>
       </div>
@@ -769,7 +885,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
   // ==================== 2. LESSON INTRO PREVIEW ====================
   if (subView === 'lesson_intro') {
-    const firstFen = activeLesson.challenges[0]?.fen || new Chess().fen();
+    const previewFen = lessonTasks[0]?.fen || new Chess().fen();
     return (
       <div className="learn-shell">
         <div className="puzzle-topbar glass-panel">
@@ -780,12 +896,14 @@ export const LearnView: React.FC<LearnViewProps> = ({
             ← Ta&apos;lim
           </button>
           <span className="puzzle-elo-chip">
-            {activeLesson.challenges.length} ta topshiriq
+            10 ta vazifa • {activeLesson.minElo}–{activeLesson.maxElo} ELO
           </span>
         </div>
 
         <div className="coach-row">
-          <div className="coach-avatar">🧑‍🏫</div>
+          <div className="coach-avatar-img-wrap">
+            <img src="/learn/coach.png" alt="Coach" className="coach-avatar-img" />
+          </div>
           <div className="coach-bubble">
             <div className="coach-bubble-head">
               <span className="coach-move-title">{activeLesson.title}</span>
@@ -800,7 +918,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
         >
           <Chessboard
             boardWidth={boardSize}
-            position={firstFen}
+            position={previewFen}
             arePiecesDraggable={false}
             customDarkSquareStyle={{ backgroundColor: '#769656' }}
             customLightSquareStyle={{ backgroundColor: '#eeeed2' }}
@@ -810,8 +928,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
         <button
           className="btn-primary big-green"
           onClick={() => beginCoreLesson(activeLesson)}
+          disabled={loadingTasks}
         >
-          ▶ Start (Boshlash)
+          {loadingTasks ? '⏳ Vazifalar yuklanmoqda...' : '▶ Start (Boshlash)'}
         </button>
       </div>
     );
@@ -933,7 +1052,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
         </div>
 
         <div className="coach-row">
-          <div className="coach-avatar">🧑‍🏫</div>
+          <div className="coach-avatar-img-wrap">
+            <img src="/learn/coach.png" alt="Coach" className="coach-avatar-img" />
+          </div>
           <div className="coach-bubble">
             <div className="coach-bubble-head">
               <span className="coach-move-title">{activeOpening.title}</span>
@@ -971,7 +1092,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
     );
   }
 
-  // ==================== 5. LESSON LIBRARY ====================
+  // ==================== 5. LESSON LIBRARY (80 LESSONS) ====================
   if (subView === 'library') {
     const sections = [1, 2, 3, 4];
     return (
@@ -988,7 +1109,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
               {progress.completedLessons.length}/{CORE_LESSONS.length} dars
             </span>
           </div>
-          <div className="openings-header-title">📚 Darslar kutubxonasi</div>
+          <div className="openings-header-title">
+            📚 Darslar kutubxonasi (80 dars • 800 vazifa)
+          </div>
         </div>
 
         {sections.map((secNum) => {
@@ -997,7 +1120,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
           return (
             <div key={secNum} className="card glass-panel">
               <div className="card-title">
-                {secNum}-BO‘LIM • {secTitle.toUpperCase()}
+                {secNum}-BO‘LIM • {secTitle.toUpperCase()} (20 DARS)
               </div>
               <div className="history-list">
                 {secLessons.map((ls) => {
@@ -1009,12 +1132,23 @@ export const LearnView: React.FC<LearnViewProps> = ({
                       onClick={() => openLessonIntro(ls)}
                     >
                       <div className={`lib-icon-box theme-${ls.theme} ${done ? 'done' : ''}`}>
-                        <LessonSvgIcon type={done ? 'check' : ls.iconType} />
+                        {done ? (
+                          '✓'
+                        ) : (
+                          <img
+                            src={`/learn/icons/icon-${ls.iconKey}.png`}
+                            alt=""
+                            className="lib-png-icon"
+                            loading="lazy"
+                          />
+                        )}
                       </div>
                       <div className="history-info">
-                        <div className="history-opp">{ls.title}</div>
+                        <div className="history-opp">
+                          {ls.number}. {ls.title}
+                        </div>
                         <div className="history-sub">
-                          {ls.challenges.length} ta topshiriq • {ls.summary}
+                          10 vazifa ({ls.minElo}–{ls.maxElo} ELO) • {ls.summary}
                         </div>
                       </div>
                       <span className="review-tag">Boshlash ›</span>
@@ -1029,29 +1163,27 @@ export const LearnView: React.FC<LearnViewProps> = ({
     );
   }
 
-  // ==================== 6. ACTIVE MULTI-CHALLENGE PLAYER ====================
+  // ==================== 6. ACTIVE 10-TASK LESSON / OPENING PLAYER ====================
   const isOpeningMode = subView === 'opening_play';
   const totalSteps = isOpeningMode
     ? activeOpening.notes.length
-    : activeLesson.challenges.length;
+    : Math.max(1, lessonTasks.length);
   const currentStepDisplay = isOpeningMode
     ? Math.min(totalSteps, Math.floor(openingPly / 2) + 1)
-    : chIdx + 1;
+    : taskIdx + 1;
   const completedSteps = isOpeningMode
     ? openingStepDone
       ? totalSteps
       : Math.floor(openingPly / 2)
     : chStatus === 'correct'
-    ? chIdx + 1
-    : chIdx;
+    ? taskIdx + 1
+    : taskIdx;
   const barPercent = Math.round((completedSteps / Math.max(1, totalSteps)) * 100);
   const isLastStep = isOpeningMode
     ? openingStepDone
-    : chIdx + 1 >= activeLesson.challenges.length;
+    : taskIdx + 1 >= lessonTasks.length;
 
-  const orientation: 'w' | 'b' = isOpeningMode
-    ? activeOpening.side
-    : (activeLesson.challenges[chIdx]?.fen.split(' ')[1] as 'w' | 'b') || 'w';
+  const orientation: 'w' | 'b' = isOpeningMode ? activeOpening.side : taskColor;
 
   return (
     <div className="learn-shell">
@@ -1071,7 +1203,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
       </div>
 
       <div className="coach-row">
-        <div className="coach-avatar">🧑‍🏫</div>
+        <div className="coach-avatar-img-wrap">
+          <img src="/learn/coach.png" alt="Coach" className="coach-avatar-img" />
+        </div>
         <div
           className={`coach-bubble ${
             chStatus === 'correct'
@@ -1169,7 +1303,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
             </p>
             <div className="lesson-stars-row">
               <span>⭐</span>
-              <span>{mistakesInLesson <= 2 ? '⭐' : '☆'}</span>
+              <span>{mistakesInLesson <= 3 ? '⭐' : '☆'}</span>
               <span>{mistakesInLesson === 0 ? '⭐' : '☆'}</span>
             </div>
 

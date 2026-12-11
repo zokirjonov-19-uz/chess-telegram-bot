@@ -1,35 +1,31 @@
-export type LessonIconType =
-  | 'rook'
+export type LessonIconKey =
+  | 'move'
   | 'knight'
   | 'capture'
-  | 'crown'
+  | 'king-mate'
   | 'castle'
   | 'scale'
-  | 'target'
+  | 'center'
   | 'shield'
   | 'fork'
   | 'pin'
   | 'bolt'
   | 'trophy';
 
-export interface LessonChallenge {
-  fen: string;
-  coach: string;
-  wrongHint: string;
-  moveUci: string;
-  showArrow?: boolean;
-}
-
 export interface CoreLesson {
   id: string;
+  number: number;
   section: number;
   sectionTitle: string;
   theme: 'teal' | 'green' | 'amber' | 'purple';
-  iconType: LessonIconType;
+  iconKey: LessonIconKey;
   title: string;
   summary: string;
   intro: string;
-  challenges: LessonChallenge[];
+  minElo: number;
+  maxElo: number;
+  themes: string;
+  taskCount: number;
 }
 
 export interface OpeningLesson {
@@ -48,665 +44,1203 @@ export interface OpeningLesson {
 export const CORE_LESSONS: CoreLesson[] = [
   {
     "id": "ls_01",
+    "number": 1,
     "section": 1,
     "sectionTitle": "O‘yinni o‘rganish",
     "theme": "teal",
-    "iconType": "rook",
-    "title": "Ruh, Fil va Farzin",
-    "summary": "Uzoq masofaga yuruvchi figuralarning harakatlanish va zarba qoidalari.",
-    "intro": "Ruh to‘g‘ri chiziqlar, Fil diogonallar, Farzin esa har ikkala yo‘nalishda yuradi. 6 ta ketma-ket topshiriqni bajaring!",
-    "challenges": [
-      {
-        "fen": "7k/8/8/8/2R2n2/8/8/K7 w - - 0 1",
-        "coach": "Ruh gorizontal va vertikal bo‘ylab istalgancha katak yuradi. c4 ruhini o‘ngga surib, f4 dagi qora otni urib oling!",
-        "wrongHint": "c4 ruhini gorizontal bo‘ylab f4 katagiga yuring.",
-        "moveUci": "c4f4",
-        "showArrow": true
-      },
-      {
-        "fen": "7k/3n4/8/8/3R4/8/8/K7 w - - 0 1",
-        "coach": "Endi Ruh bilan vertikal bo‘ylab yuqoriga yuring va d7 dagi otni urib oling.",
-        "wrongHint": "d4 ruhini to‘g‘ri yuqoriga d7 katagiga olib chiqing.",
-        "moveUci": "d4d7",
-        "showArrow": true
-      },
-      {
-        "fen": "7k/8/6r1/8/4B3/8/8/K7 w - - 0 1",
-        "coach": "Fil faqat o‘z rangidagi diogonallar bo‘ylab yuradi. e4 fili bilan g6 dagi ruhni urib oling.",
-        "wrongHint": "e4 dan g6 ga diogonal bo‘ylab yuring.",
-        "moveUci": "e4g6",
-        "showArrow": false
-      },
-      {
-        "fen": "k7/6r1/8/8/3B4/8/8/7K w - - 0 1",
-        "coach": "Fil butun taxta bo‘ylab uzoq masofadan zarba bera oladi. Qora ruhni urib oling!",
-        "wrongHint": "d4 fili bilan g7 katagidagi ruhni uring.",
-        "moveUci": "d4g7",
-        "showArrow": false
-      },
-      {
-        "fen": "7k/6b1/8/8/3Q4/8/8/K7 w - - 0 1",
-        "coach": "Farzin eng kuchli figura — ham Ruh, ham Fil kabi yuradi. g7 dagi qora filni urib oling!",
-        "wrongHint": "d4 farzini bilan diogonal bo‘ylab g7 dagi filni uring.",
-        "moveUci": "d4g7",
-        "showArrow": false
-      },
-      {
-        "fen": "6k1/5ppp/8/8/8/1r6/5PPP/1Q4K1 w - - 0 1",
-        "coach": "Haqiqiy o‘yin pozitsiyasi: himoyasiz qolgan qora ruhni Farzin bilan urib oling!",
-        "wrongHint": "b1 farzini bilan b3 dagi qora ruhni uring.",
-        "moveUci": "b1b3",
-        "showArrow": false
-      }
-    ]
+    "iconKey": "move",
+    "title": "Ruh yurishlari",
+    "summary": "Ruhning vertikal va gorizontal zarbalari.",
+    "intro": "Ruhning vertikal va gorizontal zarbalari. Ushbu darsda sizni 200–450 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 200,
+    "maxElo": 450,
+    "themes": "mateIn1,backRankMate",
+    "taskCount": 10
   },
   {
     "id": "ls_02",
+    "number": 2,
     "section": 1,
     "sectionTitle": "O‘yinni o‘rganish",
     "theme": "teal",
-    "iconType": "knight",
-    "title": "Ot va Piyoda",
-    "summary": "Otning 'L' shaklidagi sakrashi va piyodaning to‘g‘ri urish qoidasi.",
-    "intro": "Ot boshqa figuralar ustidan sakrab o‘ta oladigan yagona figura. Piyoda esa to‘g‘riga yurib, diogonal bo‘ylab uradi.",
-    "challenges": [
-      {
-        "fen": "7k/8/8/4r3/8/3N4/8/K7 w - - 0 1",
-        "coach": "Ot 'L' harfi shaklida sakraydi. d3 oti bilan e5 dagi qora ruhni urib oling!",
-        "wrongHint": "d3 otini e5 katagiga sakrating.",
-        "moveUci": "d3e5",
-        "showArrow": true
-      },
-      {
-        "fen": "7k/8/3b4/8/4N3/8/8/K7 w - - 0 1",
-        "coach": "Ajoyib! Endi e4 oti bilan d6 dagi qora filni urib oling.",
-        "wrongHint": "e4 otini d6 ga sakratib filni uring.",
-        "moveUci": "e4d6",
-        "showArrow": false
-      },
-      {
-        "fen": "7k/8/8/2q5/2PPP3/3N4/8/K7 w - - 0 1",
-        "coach": "Ot boshqa figuralar ustidan sakrab o‘ta oladi! Piyodalar ustidan sakrab, c5 dagi qora farzinni urib oling!",
-        "wrongHint": "d3 oti bilan c5 dagi qora farzinni urib oling.",
-        "moveUci": "d3c5",
-        "showArrow": false
-      },
-      {
-        "fen": "7k/8/8/3n4/4P3/8/8/K7 w - - 0 1",
-        "coach": "Piyoda to‘g‘riga yuradi, lekin 1 katak diogonal bo‘ylab uradi. e4 piyodasi bilan d5 dagi otni urib oling!",
-        "wrongHint": "e4 piyodasini d5 katagiga yuring.",
-        "moveUci": "e4d5",
-        "showArrow": true
-      },
-      {
-        "fen": "7k/8/5b2/4P3/8/8/8/K7 w - - 0 1",
-        "coach": "Endi e5 piyodasi bilan qora filni urib oling.",
-        "wrongHint": "e5 piyodasi bilan f6 dagi filni uring.",
-        "moveUci": "e5f6",
-        "showArrow": false
-      },
-      {
-        "fen": "r1bqkbnr/ppp2ppp/2n5/3pp3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3",
-        "coach": "O‘yin boshida markazda 2 ta qora piyoda turibdi. Himoyasiz e5 piyodasini Ot bilan urib oling!",
-        "wrongHint": "f3 oti bilan e5 piyodasini urib oling.",
-        "moveUci": "f3e5",
-        "showArrow": false
-      }
-    ]
+    "iconKey": "move",
+    "title": "Fil diogonallari",
+    "summary": "Oq va qora katakli fillarning kuchi.",
+    "intro": "Oq va qora katakli fillarning kuchi. Ushbu darsda sizni 200–480 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 200,
+    "maxElo": 480,
+    "themes": "mateIn1,hangingPiece",
+    "taskCount": 10
   },
   {
     "id": "ls_03",
+    "number": 3,
     "section": 1,
     "sectionTitle": "O‘yinni o‘rganish",
     "theme": "teal",
-    "iconType": "capture",
-    "title": "Figuralarni urish",
-    "summary": "8 ta bosqichli mashq: oddiydan haqiqiy o‘yinlargacha!",
-    "intro": "Raqibning himoyasiz figuralarini qanday ko‘rish va to‘g‘ri urishni 8 ta tobora qiyinlashib boruvchi topshiriqda mashq qiling.",
-    "challenges": [
-      {
-        "fen": "7k/8/8/8/2R2n2/8/8/K7 w - - 0 1",
-        "coach": "Ruhingiz bilan qora otni bemalol urib oling!",
-        "wrongHint": "c4 ruhini f4 dagi qora ot ustiga olib boring.",
-        "moveUci": "c4f4",
-        "showArrow": true
-      },
-      {
-        "fen": "7k/8/4n3/8/8/4R3/8/K7 w - - 0 1",
-        "coach": "Endi vertikal bo‘ylab qora otni urib oling.",
-        "wrongHint": "e3 ruhini e6 dagi otga yuring.",
-        "moveUci": "e3e6",
-        "showArrow": true
-      },
-      {
-        "fen": "7k/6r1/8/8/3B4/8/3n4/K7 w - - 0 1",
-        "coach": "Qaysi qora figurani Fil bilan ura olasiz?",
-        "wrongHint": "Fil faqat diogonal bo‘ylab yuradi — g7 dagi ruhni uring!",
-        "moveUci": "d4g7",
-        "showArrow": false
-      },
-      {
-        "fen": "7k/8/8/5r2/3N4/8/3b4/K7 w - - 0 1",
-        "coach": "Ot 'L' shaklida yuradi. Qaysi figurani urish mumkin?",
-        "wrongHint": "d4 oti bilan f5 dagi qora ruhni urib oling.",
-        "moveUci": "d4f5",
-        "showArrow": false
-      },
-      {
-        "fen": "k7/8/8/8/3Q3n/8/4r3/7K w - - 0 1",
-        "coach": "Farzin eng kuchli figura! Qaysi qora figurani bir yurishda ura olasiz?",
-        "wrongHint": "d4 farzini bilan gorizontal bo‘ylab h4 dagi otni uring!",
-        "moveUci": "d4h4",
-        "showArrow": false
-      },
-      {
-        "fen": "r3k2r/ppp2ppp/2n5/3q4/8/8/PPP2PPP/R2R2K1 w kq - 0 1",
-        "coach": "Haqiqiy o‘yin! Ruhingiz juda qimmat figurani ura oladi.",
-        "wrongHint": "d1 ruhingiz bilan d5 dagi qora Farzinni urib oling!",
-        "moveUci": "d1d5",
-        "showArrow": false
-      },
-      {
-        "fen": "r2q1rk1/p3bppp/8/8/2PP4/8/PP3PBP/R2Q1RK1 w - - 0 1",
-        "coach": "Fillar taxtaning bir burchagidan ikkinchi burchagigacha zarba beradi! Diqqat bilan qarang.",
-        "wrongHint": "g2 fili bilan uzoq a8 burchagidagi qora ruhni urib oling!",
-        "moveUci": "g2a8",
-        "showArrow": false
-      },
-      {
-        "fen": "r2qk2r/ppp2ppp/2n2n2/4p3/4P1b1/5Q2/PPPP1PPP/RNB1K2R w KQkq - 0 6",
-        "coach": "Oxirgi sinov! g4 dagi qora fil himoyasiz qolgan — uni Farzin bilan urib oling!",
-        "wrongHint": "f3 farzini bilan g4 dagi qora filni urib oling.",
-        "moveUci": "f3g4",
-        "showArrow": false
-      }
-    ]
+    "iconKey": "king-mate",
+    "title": "Farzin hukmronligi",
+    "summary": "Eng kuchli figura bilan hujum qilish.",
+    "intro": "Eng kuchli figura bilan hujum qilish. Ushbu darsda sizni 200–500 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 200,
+    "maxElo": 500,
+    "themes": "mateIn1,endgame",
+    "taskCount": 10
   },
   {
     "id": "ls_04",
+    "number": 4,
     "section": 1,
     "sectionTitle": "O‘yinni o‘rganish",
     "theme": "teal",
-    "iconType": "crown",
-    "title": "Shoh, Himoya va Mat",
-    "summary": "Shoh berish, xavfdan qutulish va 1 yurishda mat qilish.",
-    "intro": "Shohga hujum qilinsa 3 yo‘l bor: qochish, to‘sish yoki hujumchini urish. Hech biri imkonsiz bo‘lsa — bu Mat!",
-    "challenges": [
-      {
-        "fen": "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
-        "coach": "Qora shoh o‘z piyodalari ortida qamalgan. d1 ruhini 8-qatorga olib chiqib mat qiling!",
-        "wrongHint": "d1 ruhini d8 katagiga yuring.",
-        "moveUci": "d1d8",
-        "showArrow": true
-      },
-      {
-        "fen": "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1",
-        "coach": "Shohingiz farzinni himoya qilib turibdi. Farzinni g7 ga qo‘yib mat bering!",
-        "wrongHint": "f7 farzinini g7 katagiga yuring.",
-        "moveUci": "f7g7",
-        "showArrow": true
-      },
-      {
-        "fen": "4r1k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1",
-        "coach": "Qora ruh e8 da himoyasiz turibdi — uni urib, bir vaqtda mat qiling!",
-        "wrongHint": "e1 ruhi bilan e8 dagi qora ruhni urib mat qiling.",
-        "moveUci": "e1e8",
-        "showArrow": false
-      },
-      {
-        "fen": "6k1/5ppp/8/8/8/4r3/5PPP/4R1K1 w - - 0 1",
-        "coach": "Diqqat! Qora ruh e3 dan e1 ga tushib mat qilmoqchi. Uni oldinroq urib oling!",
-        "wrongHint": "e1 ruhi bilan e3 dagi qora ruhni urib oling.",
-        "moveUci": "e1e3",
-        "showArrow": false
-      },
-      {
-        "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 3 3",
-        "coach": "Mashhur Bolalar mati! c4 fili himoyasi ostida Farzin bilan f7 piyodasini urib mat qiling.",
-        "wrongHint": "h5 farzini bilan f7 piyodasini urib mat qiling.",
-        "moveUci": "h5f7",
-        "showArrow": false
-      },
-      {
-        "fen": "7k/R7/8/8/8/8/1R6/6K1 w - - 0 1",
-        "coach": "Ikki Ruh bilan zinapoya mati! a7 ruhi 7-qatorni yopib turibdi — 8-qatorda mat bering.",
-        "wrongHint": "b2 ruhini b8 katagiga olib chiqing.",
-        "moveUci": "b2b8",
-        "showArrow": false
-      }
-    ]
+    "iconKey": "knight",
+    "title": "Ot sakrashlari",
+    "summary": "Otning L-shaklidagi kutilmagan yurishlari.",
+    "intro": "Otning L-shaklidagi kutilmagan yurishlari. Ushbu darsda sizni 250–520 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 250,
+    "maxElo": 520,
+    "themes": "fork,hangingPiece",
+    "taskCount": 10
   },
   {
     "id": "ls_05",
-    "section": 2,
-    "sectionTitle": "O‘yin asoslari",
-    "theme": "green",
-    "iconType": "castle",
-    "title": "Maxsus qoidalar",
-    "summary": "Rokirovka, piyodani aylantirish va yo‘l-yo‘lakay urish (En Passant).",
-    "intro": "Shaxmatda o‘yinni butunlay o‘zgartirib yuboradigan 3 ta maxsus qoida bor: Rokirovka, Piyodani aylantirish va En Passant.",
-    "challenges": [
-      {
-        "fen": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
-        "coach": "Qisqa rokirovka: Shohni g1 katagiga o‘tkazing — Ruh avtomatik f1 ga o‘tadi!",
-        "wrongHint": "e1 shohini ikki katak o‘ngga — g1 ga yuring.",
-        "moveUci": "e1g1",
-        "showArrow": true
-      },
-      {
-        "fen": "r3k2r/pppq1ppp/2npbn2/4p3/4P3/2NPBN2/PPPQ1PPP/R3K2R w KQkq - 6 8",
-        "coach": "Uzun rokirovka: Shohni farzin qanotiga (c1 katagiga) yashiring!",
-        "wrongHint": "e1 shohini ikki katak chapga — c1 ga yuring.",
-        "moveUci": "e1c1",
-        "showArrow": false
-      },
-      {
-        "fen": "7k/4P2p/5K2/8/8/8/8/8 w - - 0 1",
-        "coach": "Piyodani aylantirish: e7 piyodasini e8 ga surib Farzinga aylantiring va darhol mat qiling!",
-        "wrongHint": "e7 piyodasini e8 katagiga suring.",
-        "moveUci": "e7e8q",
-        "showArrow": true
-      },
-      {
-        "fen": "8/2q1P1k1/8/8/8/8/8/6K1 w - - 0 1",
-        "coach": "Kichik figuraga aylantirish! e7 piyodasini e8 ga surib Ot chiqaring — ham Shohga, ham Farzinga vilka!",
-        "wrongHint": "e7 piyodasini e8 katagiga suring (Otga aylanadi).",
-        "moveUci": "e7e8n",
-        "showArrow": false
-      },
-      {
-        "fen": "6k1/8/8/3pP3/8/8/8/6K1 w - d6 0 1",
-        "coach": "En Passant: Qora piyoda hozirgina d7 dan d5 ga 2 katak sakradi. Uni d6 ga o‘tib yo‘l-yo‘lakay urib oling!",
-        "wrongHint": "e5 piyodasini bo‘sh d6 katagiga yuring.",
-        "moveUci": "e5d6",
-        "showArrow": true
-      },
-      {
-        "fen": "6k1/8/8/5Pp1/8/8/8/6K1 w - g6 0 1",
-        "coach": "Yana bir En Passant! g5 ga sakragan qora piyodani yo‘l-yo‘lakay urib oling.",
-        "wrongHint": "f5 piyodasini g6 katagiga yuring.",
-        "moveUci": "f5g6",
-        "showArrow": false
-      }
-    ]
+    "number": 5,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "move",
+    "title": "Piyodalar harakati",
+    "summary": "Piyodani surish va diogonal urish.",
+    "intro": "Piyodani surish va diogonal urish. Ushbu darsda sizni 250–540 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 250,
+    "maxElo": 540,
+    "themes": "promotion,endgame",
+    "taskCount": 10
   },
   {
     "id": "ls_06",
-    "section": 2,
-    "sectionTitle": "O‘yin asoslari",
-    "theme": "green",
-    "iconType": "scale",
-    "title": "Figuralar qiymati va almashuv",
-    "summary": "Piyoda=1, Ot/Fil=3, Ruh=5, Farzin=9. Har doim foydali almashuvni tanlang!",
-    "intro": "Har bir urishdan oldin ochkolarni hisoblang: qimmatroq figurani arzonroq figura bilan urish 'sifat yutish' deyiladi.",
-    "challenges": [
-      {
-        "fen": "6k1/5ppp/2r5/8/4B3/8/5PPP/6K1 w - - 0 1",
-        "coach": "c6 dagi qora Ruh (5 ochko) himoyasiz. Uni Fil bilan urib, sof +5 ochko yuting!",
-        "wrongHint": "e4 fili bilan c6 dagi ruhni urib oling.",
-        "moveUci": "e4c6",
-        "showArrow": true
-      },
-      {
-        "fen": "6k1/5ppp/4r3/8/3N4/2p5/5PPP/6K1 w - - 0 1",
-        "coach": "e6 dagi qora Ruh (5 ochko) himoyasiz qolgan! Ot bilan uni urib oling.",
-        "wrongHint": "d4 oti bilan e6 dagi qora Ruhni urib oling.",
-        "moveUci": "d4e6",
-        "showArrow": false
-      },
-      {
-        "fen": "6k1/5ppp/8/2b5/8/2n1B3/5PPP/2R3K1 w - - 0 1",
-        "coach": "Ikki qora figura hujum ostida: c3 oti himoyasiz! Bepul figurani tanlang.",
-        "wrongHint": "c1 ruhi bilan himoyasiz c3 otini urib oling.",
-        "moveUci": "c1c3",
-        "showArrow": false
-      },
-      {
-        "fen": "r3k2r/ppp2ppp/8/3b4/8/2N5/PPP2PPP/R2R2K1 w kq - 0 1",
-        "coach": "d5 dagi qora fil himoyasiz! Uni Ot bilan urib oling (+3 ochko).",
-        "wrongHint": "c3 oti bilan d5 dagi filni uring.",
-        "moveUci": "c3d5",
-        "showArrow": false
-      },
-      {
-        "fen": "4r1k1/5ppp/8/8/3q4/5N2/5PPP/4R1K1 w - - 0 1",
-        "coach": "Qora Farzin (9 ochko) hujum ostida! Uni Ot (3 ochko) bilan urib, ulkan ustunlikka erishing!",
-        "wrongHint": "f3 oti bilan d4 dagi qora Farzinni urib oling.",
-        "moveUci": "f3d4",
-        "showArrow": false
-      },
-      {
-        "fen": "3r2k1/5ppp/8/3r4/8/1B6/5PPP/3R2K1 w - - 0 1",
-        "coach": "d5 dagi qora ruhni d8 ruhi himoya qilyapti. Avval arzonroq Fil (3) bilan urib sifat yuting (+2 ochko)!",
-        "wrongHint": "b3 fili bilan d5 dagi ruhni urib oling.",
-        "moveUci": "b3d5",
-        "showArrow": false
-      }
-    ]
+    "number": 6,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "capture",
+    "title": "Figuralarni urish I",
+    "summary": "Himoyasiz qolgan figuralarni topish.",
+    "intro": "Himoyasiz qolgan figuralarni topish. Ushbu darsda sizni 250–550 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 250,
+    "maxElo": 550,
+    "themes": "hangingPiece",
+    "taskCount": 10
   },
   {
     "id": "ls_07",
-    "section": 2,
-    "sectionTitle": "O‘yin asoslari",
-    "theme": "green",
-    "iconType": "target",
-    "title": "Debyut oltin qoidalari",
-    "summary": "Markazni egallash, figuralarni tez chiqarish va shoh xavfsizligi.",
-    "intro": "O‘yinning dastlabki 10 yurishi butun partiya taqdirini belgilaydi. 6 ta muhim debyut tamoyilini amalda bajaring!",
-    "challenges": [
-      {
-        "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-        "coach": "1-qoida: Markazni egallang! e2 piyodasini e4 ga yuring.",
-        "wrongHint": "e2 piyodasini e4 katagiga suring.",
-        "moveUci": "e2e4",
-        "showArrow": true
-      },
-      {
-        "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
-        "coach": "2-qoida: Avval Otlarni markazga yaqin chiqaring va raqib piyodasiga hujum qiling.",
-        "wrongHint": "g1 otini f3 katagiga chiqaring.",
-        "moveUci": "g1f3",
-        "showArrow": true
-      },
-      {
-        "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
-        "coach": "3-qoida: Fillarni faol diogonallarga chiqaring! f1 filini c4 ga olib chiqib, f7 ni nishonga oling.",
-        "wrongHint": "f1 filini c4 katagiga chiqaring.",
-        "moveUci": "f1c4",
-        "showArrow": false
-      },
-      {
-        "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
-        "coach": "4-qoida: Shohni tezroq rokirovka bilan xavfsiz joyga oling!",
-        "wrongHint": "e1 shohini g1 ga o‘tkazib qisqa rokirovka qiling.",
-        "moveUci": "e1g1",
-        "showArrow": false
-      },
-      {
-        "fen": "rnb1kbnr/pppp1ppp/8/4p3/4P2q/8/PPPP1PPP/RNBQKBNR w KQkq - 1 3",
-        "coach": "5-qoida: Qora farzin h4 ga erta chiqdi. Vahima qilmang — Nc3 bilan e4 ni himoyalab rivojlaning!",
-        "wrongHint": "b1 otini c3 katagiga chiqaring.",
-        "moveUci": "b1c3",
-        "showArrow": false
-      },
-      {
-        "fen": "r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 2 6",
-        "coach": "6-qoida: Oxirgi yengil figurani ham o‘yinga kiriting — c1 fili bilan f6 otini bog‘lang!",
-        "wrongHint": "c1 filini g5 katagiga chiqaring.",
-        "moveUci": "c1g5",
-        "showArrow": false
-      }
-    ]
+    "number": 7,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "capture",
+    "title": "Figuralarni urish II",
+    "summary": "Uzoq masofadan aniq zarbalar.",
+    "intro": "Uzoq masofadan aniq zarbalar. Ushbu darsda sizni 300–560 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 300,
+    "maxElo": 560,
+    "themes": "hangingPiece",
+    "taskCount": 10
   },
   {
     "id": "ls_08",
-    "section": 2,
-    "sectionTitle": "O‘yin asoslari",
-    "theme": "green",
-    "iconType": "shield",
-    "title": "Himoyalanish san’ati",
-    "summary": "Hujum ostidagi figurani qutqarish, qarshi zarba va patdan saqlanish.",
-    "intro": "G‘alaba faqat hujum emas — raqib tahdidlarini o‘z vaqtida ko‘ra olish va to‘g‘ri himoyalanish hamdir.",
-    "challenges": [
-      {
-        "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
-        "coach": "Qora ot f6 dan e4 piyodangizga hujum qildi. Uni b1 otini chiqarib himoya qiling!",
-        "wrongHint": "b1 otini c3 katagiga olib chiqing.",
-        "moveUci": "b1c3",
-        "showArrow": true
-      },
-      {
-        "fen": "6k1/5ppp/8/8/4b3/8/4RPPP/6K1 w - - 0 1",
-        "coach": "Eng yaxshi himoya — qarshi hujum! e4 dagi himoyasiz qora filni Ruh bilan urib oling.",
-        "wrongHint": "e2 ruhi bilan e4 dagi filni urib oling.",
-        "moveUci": "e2e4",
-        "showArrow": false
-      },
-      {
-        "fen": "3r2k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
-        "coach": "Qora ruh d1 ga tushib mat qilmoqchi! Qarshi zarba bilan d8 dagi ruhni urib mat qiling!",
-        "wrongHint": "d1 ruhi bilan d8 dagi ruhni uring.",
-        "moveUci": "d1d8",
-        "showArrow": false
-      },
-      {
-        "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 4 3",
-        "coach": "Siz Qorasiz! Oqlar Qxf7# (Bolalar mati) bilan tahdid qilmoqda. g7 piyodasini surib hujumni to‘sing!",
-        "wrongHint": "g7 piyodasini g6 katagiga surib Farzinga hujum qiling.",
-        "moveUci": "g7g6",
-        "showArrow": false
-      },
-      {
-        "fen": "6k1/5ppp/8/8/2b5/8/5PPP/3R2K1 w - - 0 1",
-        "coach": "Qora fil d8 katagini nazorat qilmayapti. d1 ruhini 8-qatorga olib chiqib o‘yinni hal qiling!",
-        "wrongHint": "d1 ruhini d8 katagiga yuring.",
-        "moveUci": "d1d8",
-        "showArrow": false
-      },
-      {
-        "fen": "7k/5Q2/8/8/8/8/8/6K1 w - - 0 1",
-        "coach": "Patdan saqlaning! Qf8 o‘ynasangiz durang bo‘ladi. Shohni g2 ga olib chiqib matga tayyorlaning.",
-        "wrongHint": "g1 shohini g2 katagiga yuring.",
-        "moveUci": "g1g2",
-        "showArrow": false
-      }
-    ]
+    "number": 8,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "king-mate",
+    "title": "Shoh berish asoslari",
+    "summary": "Raqib shohiga xavfsiz shoh berish.",
+    "intro": "Raqib shohiga xavfsiz shoh berish. Ushbu darsda sizni 300–580 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 300,
+    "maxElo": 580,
+    "themes": "mateIn1",
+    "taskCount": 10
   },
   {
     "id": "ls_09",
-    "section": 3,
-    "sectionTitle": "Taktikalar",
-    "theme": "amber",
-    "iconType": "fork",
-    "title": "Vilka (Ikki tomonlama zarba)",
-    "summary": "Ot, Piyoda va Farzin bilan bir yurishda 2 ta figuraga hujum qilish.",
-    "intro": "Vilka — shaxmatdagi eng samarali taktik qurol. Raqib bir vaqtda ikki figurasini qutqara olmaydi!",
-    "challenges": [
-      {
-        "fen": "6k1/p4ppp/2q5/3N4/8/8/PPP2PPP/6K1 w - - 0 1",
-        "coach": "Qirollik vilkasi! d5 otini e7 ga sakratib, bir vaqtda qora Shoh va Farzinga hujum qiling!",
-        "wrongHint": "d5 otini e7 katagiga yuring.",
-        "moveUci": "d5e7",
-        "showArrow": true
-      },
-      {
-        "fen": "r3k2r/ppp2ppp/8/3N4/8/8/PPP2PPP/3R2K1 w kq - 0 1",
-        "coach": "c7 katagiga sakrab, bir vaqtda qora Shoh (e8) va burchakdagi a8 Ruhiga vilka bering!",
-        "wrongHint": "d5 otini c7 katagiga sakrating.",
-        "moveUci": "d5c7",
-        "showArrow": false
-      },
-      {
-        "fen": "6k1/5ppp/3n1b2/8/4P3/8/5PPP/6K1 w - - 0 1",
-        "coach": "Piyoda vilkasi! Oddiy piyoda bir vaqtda qora Ot (d6) va Filga (f6) hujum qila oladi.",
-        "wrongHint": "e4 piyodasini e5 katagiga suring.",
-        "moveUci": "e4e5",
-        "showArrow": false
-      },
-      {
-        "fen": "r7/5kpp/8/8/8/8/3Q1PPP/6K1 w - - 0 1",
-        "coach": "Farzin vilkasi! Bir yurishda ham f7 shohiga shoh bering, ham a8 ruhiga hujum qiling!",
-        "wrongHint": "d2 farzinini a2 katagiga olib o‘ting.",
-        "moveUci": "d2a2",
-        "showArrow": false
-      },
-      {
-        "fen": "6k1/5ppp/8/5n2/8/8/2Q2PKP/8 b - - 0 1",
-        "coach": "Endi siz Qorasiz! f5 oti bilan oq Shoh (g2) va oq Farzinga (c2) qirollik vilkasi bering.",
-        "wrongHint": "f5 otini e3 katagiga sakrating.",
-        "moveUci": "f5e3",
-        "showArrow": false
-      },
-      {
-        "fen": "r1bqkb1r/ppp2ppp/2n5/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 0 5",
-        "coach": "Mashhur 'Qovurilgan jigar' vilkasi! Ot bilan f7 piyodasini urib, Farzin (d8) va Ruhga (h8) vilka bering!",
-        "wrongHint": "g5 oti bilan f7 piyodasini urib oling.",
-        "moveUci": "g5f7",
-        "showArrow": false
-      }
-    ]
+    "number": 9,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "king-mate",
+    "title": "1 yurishda mat I",
+    "summary": "Orqa qatordagi oddiy matlar.",
+    "intro": "Orqa qatordagi oddiy matlar. Ushbu darsda sizni 300–580 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 300,
+    "maxElo": 580,
+    "themes": "mateIn1,backRankMate",
+    "taskCount": 10
   },
   {
     "id": "ls_10",
-    "section": 3,
-    "sectionTitle": "Taktikalar",
-    "theme": "amber",
-    "iconType": "pin",
-    "title": "Bog‘lash va Shashka",
-    "summary": "Raqib figuralarini bitta chiziqqa tizib, qimmat figuralarni qo‘lga kiritish.",
-    "intro": "Bog‘lash (Pin) figurani harakatsiz qoldiradi; Shashka (Skewer) esa oldingi figurani qochirib, orqadagini uradi.",
-    "challenges": [
-      {
-        "fen": "3k4/3q1ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
-        "coach": "Qora Farzin o‘z Shohi oldida bog‘langan! Ruh bilan d7 farzinini urib oling.",
-        "wrongHint": "d1 ruhi bilan d7 dagi farzinni uring.",
-        "moveUci": "d1d7",
-        "showArrow": true
-      },
-      {
-        "fen": "4k3/4nppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
-        "coach": "e7 dagi qora ot Shoh oldida turibdi. Ruh bilan uni bog‘lab qo‘ying!",
-        "wrongHint": "d1 ruhini e1 katagiga olib o‘ting.",
-        "moveUci": "d1e1",
-        "showArrow": true
-      },
-      {
-        "fen": "8/5p2/5k2/8/8/8/3B2K1/r7 w - - 0 1",
-        "coach": "Fil shashkasi! f6 shohiga shoh bering — shoh chekingach a1 ruhini yutasiz!",
-        "wrongHint": "d2 filini c3 katagiga olib chiqing.",
-        "moveUci": "d2c3",
-        "showArrow": false
-      },
-      {
-        "fen": "4k2r/8/8/8/8/8/5PPP/1R4K1 w - - 0 1",
-        "coach": "Ruh shashkasi! 8-qatorga chiqib qora Shohga shoh bering — u chekingach h8 ruhini yutasiz!",
-        "wrongHint": "b1 ruhini b8 katagiga olib chiqing.",
-        "moveUci": "b1b8",
-        "showArrow": false
-      },
-      {
-        "fen": "6k1/5p1p/5q2/8/8/2B5/5PPP/6K1 w - - 0 1",
-        "coach": "Diogonal bog‘lash: qora Farzin f6 da. Uni Fil bilan urib, hal qiluvchi ustunlik oling!",
-        "wrongHint": "c3 fili bilan f6 dagi Farzinni urib oling.",
-        "moveUci": "c3f6",
-        "showArrow": false
-      },
-      {
-        "fen": "4k3/ppp2ppp/4q3/8/8/8/PPP2PPP/R5K1 w - - 0 1",
-        "coach": "Hal qiluvchi bog‘lash! Qora Farzin (e6) va Shoh (e8) bitta vertikalda — Ruh bilan Farzinni bog‘lab yutib oling!",
-        "wrongHint": "a1 ruhini e1 katagiga olib o‘ting.",
-        "moveUci": "a1e1",
-        "showArrow": false
-      }
-    ]
+    "number": 10,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "king-mate",
+    "title": "1 yurishda mat II",
+    "summary": "Farzin va Shoh yordamida mat.",
+    "intro": "Farzin va Shoh yordamida mat. Ushbu darsda sizni 350–590 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 350,
+    "maxElo": 590,
+    "themes": "mateIn1",
+    "taskCount": 10
   },
   {
     "id": "ls_11",
-    "section": 3,
-    "sectionTitle": "Taktikalar",
-    "theme": "amber",
-    "iconType": "bolt",
-    "title": "Ochiq hujum va Chalg‘itish",
-    "summary": "Orqadagi figuraning yo‘lini ochish va himoyachini chalg‘itish.",
-    "intro": "Ochiq hujum (Discovered Attack) va Chalg‘itish (Deflection) 1000–1600 ELO darajasiga chiqishning eng tezkor kalitidir.",
-    "challenges": [
-      {
-        "fen": "3r2k1/p2q1ppp/8/8/8/3B4/5PPP/3R2K1 w - - 0 1",
-        "coach": "Ochiq hujum! d3 filini h7 ga olib chiqib shoh bering — bir vaqtda d1 ruhingiz d7 farzinini urishga ochiladi!",
-        "wrongHint": "d3 fili bilan h7 piyodasini urib shoh bering.",
-        "moveUci": "d3h7",
-        "showArrow": true
-      },
-      {
-        "fen": "3qr1k1/p1Q2ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
-        "coach": "Chalg‘itish! Qora ruh e8 da d8 ni himoya qilyapti. Farzin bilan d8 ni urib, ruhni chalg‘iting!",
-        "wrongHint": "c7 farzini bilan d8 farzinini urib oling (Rxd8 dan keyin Rxd8#!).",
-        "moveUci": "c7d8",
-        "showArrow": true
-      },
-      {
-        "fen": "5rk1/p4ppp/8/8/8/8/4QPPP/4R1K1 w - - 0 1",
-        "coach": "Orqa qatordagi yagona himoyachini yo‘q qiling! Farzinni e8 ga qurbon qiling.",
-        "wrongHint": "e2 farzinini e8 katagiga yuring.",
-        "moveUci": "e2e8",
-        "showArrow": false
-      },
-      {
-        "fen": "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16",
-        "coach": "Pol Morfining afsonaviy Opera mati! d7 otini chalg‘itish uchun Farzinni b8 ga qurbon qiling!",
-        "wrongHint": "b3 farzinini b8 katagiga yuring (Nxb8 dan keyin Rd8#!).",
-        "moveUci": "b3b8",
-        "showArrow": false
-      },
-      {
-        "fen": "r4r1k/6pp/7N/3Q4/8/8/5PPP/6K1 w - - 0 1",
-        "coach": "Bo‘g‘ma mat (Smothered Mate)! Farzinni g8 ga qurbon qilib, qora shohni o‘z ruhi bilan qamab qo‘ying!",
-        "wrongHint": "d5 farzinini g8 katagiga yuring (Rxg8 dan keyin Nf7#!).",
-        "moveUci": "d5g8",
-        "showArrow": false
-      },
-      {
-        "fen": "5r1k/4Nppp/8/8/8/4R2Q/5PPP/6K1 w - - 0 1",
-        "coach": "Anastasiya mati! h7 piyodasini Farzin bilan qurbon qilib, e3 ruhiga h-chizig‘ini oching!",
-        "wrongHint": "h3 farzini bilan h7 piyodasini urib shoh bering.",
-        "moveUci": "h3h7",
-        "showArrow": false
-      }
-    ]
+    "number": 11,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "castle",
+    "title": "1 yurishda mat III",
+    "summary": "Ruhlar bilan zinapoya mati.",
+    "intro": "Ruhlar bilan zinapoya mati. Ushbu darsda sizni 350–590 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 350,
+    "maxElo": 590,
+    "themes": "mateIn1,endgame",
+    "taskCount": 10
   },
   {
     "id": "ls_12",
+    "number": 12,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "shield",
+    "title": "Bolalar mati himoyasi",
+    "summary": "f7 zaif nuqtasini himoya qilish.",
+    "intro": "f7 zaif nuqtasini himoya qilish. Ushbu darsda sizni 350–600 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 350,
+    "maxElo": 600,
+    "themes": "opening,mateIn1",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_13",
+    "number": 13,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "castle",
+    "title": "Rokirovka va xavfsizlik",
+    "summary": "Shohni burchakka yashirish.",
+    "intro": "Shohni burchakka yashirish. Ushbu darsda sizni 380–600 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 380,
+    "maxElo": 600,
+    "themes": "opening",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_14",
+    "number": 14,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "trophy",
+    "title": "Piyodani Farzinga chiqarish",
+    "summary": "8-qatorga yetib borish.",
+    "intro": "8-qatorga yetib borish. Ushbu darsda sizni 400–600 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 400,
+    "maxElo": 600,
+    "themes": "promotion,endgame",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_15",
+    "number": 15,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "shield",
+    "title": "Shohdan qochish",
+    "summary": "Xavf ostidagi shohni qutqarish.",
+    "intro": "Xavf ostidagi shohni qutqarish. Ushbu darsda sizni 400–600 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 400,
+    "maxElo": 600,
+    "themes": "defensiveMove,mateIn1",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_16",
+    "number": 16,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "scale",
+    "title": "Figuralar qiymati I",
+    "summary": "Qimmatroq figurani tanlab urish.",
+    "intro": "Qimmatroq figurani tanlab urish. Ushbu darsda sizni 420–620 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 420,
+    "maxElo": 620,
+    "themes": "hangingPiece",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_17",
+    "number": 17,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "scale",
+    "title": "Figuralar qiymati II",
+    "summary": "Foydali almashuvlarni hisoblash.",
+    "intro": "Foydali almashuvlarni hisoblash. Ushbu darsda sizni 450–630 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 450,
+    "maxElo": 630,
+    "themes": "hangingPiece,fork",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_18",
+    "number": 18,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "center",
+    "title": "Markazni egallash",
+    "summary": "e4 va d4 kataklarining ahamiyati.",
+    "intro": "e4 va d4 kataklarining ahamiyati. Ushbu darsda sizni 450–640 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 450,
+    "maxElo": 640,
+    "themes": "opening",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_19",
+    "number": 19,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "center",
+    "title": "Debyutda rivojlanish",
+    "summary": "Ot va Fillarni tez o‘yinga kiritish.",
+    "intro": "Ot va Fillarni tez o‘yinga kiritish. Ushbu darsda sizni 480–650 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 480,
+    "maxElo": 650,
+    "themes": "opening",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_20",
+    "number": 20,
+    "section": 1,
+    "sectionTitle": "O‘yinni o‘rganish",
+    "theme": "teal",
+    "iconKey": "trophy",
+    "title": "1-bo‘lim yakuniy sinovi",
+    "summary": "Barcha asosiy qoidalar bo‘yicha 10 ta sinov.",
+    "intro": "Barcha asosiy qoidalar bo‘yicha 10 ta sinov. Ushbu darsda sizni 400–650 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 400,
+    "maxElo": 650,
+    "themes": "mateIn1,hangingPiece",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_21",
+    "number": 21,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "castle",
+    "title": "Orqa qator mati I",
+    "summary": "8-qatordagi zaif shohga zarba.",
+    "intro": "8-qatordagi zaif shohga zarba. Ushbu darsda sizni 600–800 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 600,
+    "maxElo": 800,
+    "themes": "backRankMate",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_22",
+    "number": 22,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "castle",
+    "title": "Orqa qator mati II",
+    "summary": "Ikki ruh bilan orqa qator hujumi.",
+    "intro": "Ikki ruh bilan orqa qator hujumi. Ushbu darsda sizni 650–850 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 650,
+    "maxElo": 850,
+    "themes": "backRankMate",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_23",
+    "number": 23,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "fork",
+    "title": "Ot vilkasi I",
+    "summary": "Shoh va Ruhga bir vaqtda hujum.",
+    "intro": "Shoh va Ruhga bir vaqtda hujum. Ushbu darsda sizni 650–850 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 650,
+    "maxElo": 850,
+    "themes": "fork",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_24",
+    "number": 24,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "fork",
+    "title": "Ot vilkasi II",
+    "summary": "Qirollik vilkasi (Shoh + Farzin).",
+    "intro": "Qirollik vilkasi (Shoh + Farzin). Ushbu darsda sizni 700–900 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 700,
+    "maxElo": 900,
+    "themes": "fork",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_25",
+    "number": 25,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "fork",
+    "title": "Farzin vilkasi",
+    "summary": "Farzin bilan ikki nishonga zarba.",
+    "intro": "Farzin bilan ikki nishonga zarba. Ushbu darsda sizni 700–900 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 700,
+    "maxElo": 900,
+    "themes": "fork",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_26",
+    "number": 26,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "fork",
+    "title": "Piyoda vilkasi",
+    "summary": "Oddiy piyoda bilan ikki figurani ushlash.",
+    "intro": "Oddiy piyoda bilan ikki figurani ushlash. Ushbu darsda sizni 720–920 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 720,
+    "maxElo": 920,
+    "themes": "fork",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_27",
+    "number": 27,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "king-mate",
+    "title": "2 yurishda mat I",
+    "summary": "Majburiy shohlar bilan mat qilish.",
+    "intro": "Majburiy shohlar bilan mat qilish. Ushbu darsda sizni 720–950 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 720,
+    "maxElo": 950,
+    "themes": "mateIn2",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_28",
+    "number": 28,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "king-mate",
+    "title": "2 yurishda mat II",
+    "summary": "Farzin + Fil batareyasi bilan mat.",
+    "intro": "Farzin + Fil batareyasi bilan mat. Ushbu darsda sizni 750–980 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 750,
+    "maxElo": 980,
+    "themes": "mateIn2",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_29",
+    "number": 29,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "pin",
+    "title": "Bog‘lash asoslari I",
+    "summary": "Shohga bog‘langan figurani urish.",
+    "intro": "Shohga bog‘langan figurani urish. Ushbu darsda sizni 750–980 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 750,
+    "maxElo": 980,
+    "themes": "pin",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_30",
+    "number": 30,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "pin",
+    "title": "Bog‘lash asoslari II",
+    "summary": "Farzinga bog‘langan figuralar.",
+    "intro": "Farzinga bog‘langan figuralar. Ushbu darsda sizni 780–1000 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 780,
+    "maxElo": 1000,
+    "themes": "pin",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_31",
+    "number": 31,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "pin",
+    "title": "Shashka asoslari",
+    "summary": "Shohni qochirib orqadagi ruhni yutish.",
+    "intro": "Shohni qochirib orqadagi ruhni yutish. Ushbu darsda sizni 800–1020 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 800,
+    "maxElo": 1020,
+    "themes": "skewer",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_32",
+    "number": 32,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "scale",
+    "title": "Sifat yutish",
+    "summary": "Fil/Ot evaziga Ruhni qo‘lga kiritish.",
+    "intro": "Fil/Ot evaziga Ruhni qo‘lga kiritish. Ushbu darsda sizni 820–1040 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 820,
+    "maxElo": 1040,
+    "themes": "fork,skewer",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_33",
+    "number": 33,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "capture",
+    "title": "Himoyachini yo‘qotish",
+    "summary": "Muhim figurani qo‘riqlayotgan toshni urish.",
+    "intro": "Muhim figurani qo‘riqlayotgan toshni urish. Ushbu darsda sizni 840–1050 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 840,
+    "maxElo": 1050,
+    "themes": "hangingPiece,deflection",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_34",
+    "number": 34,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "center",
+    "title": "Debyut tuzoqlari I",
+    "summary": "O‘yin boshidagi tipik xatolarni jazolash.",
+    "intro": "O‘yin boshidagi tipik xatolarni jazolash. Ushbu darsda sizni 850–1060 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 850,
+    "maxElo": 1060,
+    "themes": "opening",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_35",
+    "number": 35,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "center",
+    "title": "Debyut tuzoqlari II",
+    "summary": "f7 va f2 kataklariga tezkor zarbalar.",
+    "intro": "f7 va f2 kataklariga tezkor zarbalar. Ushbu darsda sizni 880–1080 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 880,
+    "maxElo": 1080,
+    "themes": "opening,kingsideAttack",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_36",
+    "number": 36,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "shield",
+    "title": "Qarama-qarshi hujum",
+    "summary": "Hujumga qarshi hujum bilan javob.",
+    "intro": "Hujumga qarshi hujum bilan javob. Ushbu darsda sizni 900–1090 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 900,
+    "maxElo": 1090,
+    "themes": "middlegame",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_37",
+    "number": 37,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "castle",
+    "title": "Ochiq chiziqlarni egallash",
+    "summary": "Ruhlarni ochiq vertikalga chiqarish.",
+    "intro": "Ruhlarni ochiq vertikalga chiqarish. Ushbu darsda sizni 920–1100 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 920,
+    "maxElo": 1100,
+    "themes": "middlegame,backRankMate",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_38",
+    "number": 38,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "castle",
+    "title": "7-qator hukmronligi",
+    "summary": "Ruh bilan raqib piyodalarini terish.",
+    "intro": "Ruh bilan raqib piyodalarini terish. Ushbu darsda sizni 950–1100 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 950,
+    "maxElo": 1100,
+    "themes": "endgame,middlegame",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_39",
+    "number": 39,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "move",
+    "title": "Oddiy endshpil I",
+    "summary": "Piyodani farzinga olib chiqish.",
+    "intro": "Piyodani farzinga olib chiqish. Ushbu darsda sizni 950–1100 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 950,
+    "maxElo": 1100,
+    "themes": "endgame,promotion",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_40",
+    "number": 40,
+    "section": 2,
+    "sectionTitle": "O‘yin asoslari",
+    "theme": "green",
+    "iconKey": "trophy",
+    "title": "2-bo‘lim yakuniy sinovi",
+    "summary": "O‘yin asoslari bo‘yicha 10 ta sinov.",
+    "intro": "O‘yin asoslari bo‘yicha 10 ta sinov. Ushbu darsda sizni 800–1100 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 800,
+    "maxElo": 1100,
+    "themes": "mateIn2,fork,pin",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_41",
+    "number": 41,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "bolt",
+    "title": "Ochiq hujum I",
+    "summary": "Fil ortidan ruh hujumini ochish.",
+    "intro": "Fil ortidan ruh hujumini ochish. Ushbu darsda sizni 1100–1300 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1100,
+    "maxElo": 1300,
+    "themes": "discoveredAttack",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_42",
+    "number": 42,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "bolt",
+    "title": "Ochiq hujum II",
+    "summary": "Ochiq shoh bilan Farzinni yutish.",
+    "intro": "Ochiq shoh bilan Farzinni yutish. Ushbu darsda sizni 1150–1350 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1150,
+    "maxElo": 1350,
+    "themes": "discoveredAttack",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_43",
+    "number": 43,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "bolt",
+    "title": "Qo‘sh shoh (Double Check)",
+    "summary": "Ikki figura bilan bir vaqtda shoh.",
+    "intro": "Ikki figura bilan bir vaqtda shoh. Ushbu darsda sizni 1150–1380 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1150,
+    "maxElo": 1380,
+    "themes": "doubleCheck,mateIn2",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_44",
+    "number": 44,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "capture",
+    "title": "Chalg‘itish (Deflection) I",
+    "summary": "Himoyachini asosiy katakdan uzish.",
+    "intro": "Himoyachini asosiy katakdan uzish. Ushbu darsda sizni 1200–1400 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1200,
+    "maxElo": 1400,
+    "themes": "deflection",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_45",
+    "number": 45,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "capture",
+    "title": "Chalg‘itish (Deflection) II",
+    "summary": "Orqa qator himoyachisini chalg‘itish.",
+    "intro": "Orqa qator himoyachisini chalg‘itish. Ushbu darsda sizni 1220–1420 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1220,
+    "maxElo": 1420,
+    "themes": "deflection,backRankMate",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_46",
+    "number": 46,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "knight",
+    "title": "Bo‘g‘ma mat (Smothered)",
+    "summary": "Ot bilan qamalgan shohni mat qilish.",
+    "intro": "Ot bilan qamalgan shohni mat qilish. Ushbu darsda sizni 1250–1450 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1250,
+    "maxElo": 1450,
+    "themes": "smotheredMate",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_47",
+    "number": 47,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "knight",
+    "title": "Arab va Anastasiya mati",
+    "summary": "Ruh va Ot hamkorligidagi matlar.",
+    "intro": "Ruh va Ot hamkorligidagi matlar. Ushbu darsda sizni 1250–1480 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1250,
+    "maxElo": 1480,
+    "themes": "arabianMate,anastasiaMate,mateIn2",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_48",
+    "number": 48,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "king-mate",
+    "title": "Boden va Opera mati",
+    "summary": "Farzin qurboni bilan klassik matlar.",
+    "intro": "Farzin qurboni bilan klassik matlar. Ushbu darsda sizni 1280–1500 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1280,
+    "maxElo": 1500,
+    "themes": "sacrifice,mateIn2",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_49",
+    "number": 49,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "pin",
+    "title": "Qopqondagi figura",
+    "summary": "Qochish katagi qolmagan figurani ushlash.",
+    "intro": "Qochish katagi qolmagan figurani ushlash. Ushbu darsda sizni 1300–1520 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1300,
+    "maxElo": 1520,
+    "themes": "trappedPiece",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_50",
+    "number": 50,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "bolt",
+    "title": "Oraliq yurish (Zwischenzug)",
+    "summary": "Qayta urishdan oldin kuchli shoh.",
+    "intro": "Qayta urishdan oldin kuchli shoh. Ushbu darsda sizni 1320–1550 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1320,
+    "maxElo": 1550,
+    "themes": "middlegame",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_51",
+    "number": 51,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "king-mate",
+    "title": "Shoh qanotiga hujum I",
+    "summary": "h7 va g7 kataklarini yorib kirish.",
+    "intro": "h7 va g7 kataklarini yorib kirish. Ushbu darsda sizni 1350–1580 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1350,
+    "maxElo": 1580,
+    "themes": "kingsideAttack",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_52",
+    "number": 52,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "king-mate",
+    "title": "Shoh qanotiga hujum II",
+    "summary": "Ruh va Farzin bilan shoh ovlash.",
+    "intro": "Ruh va Farzin bilan shoh ovlash. Ushbu darsda sizni 1380–1600 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1380,
+    "maxElo": 1600,
+    "themes": "kingsideAttack,sacrifice",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_53",
+    "number": 53,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "fork",
+    "title": "Murakkab vilkalar",
+    "summary": "2–3 yurishli tayyorgarlik bilan vilka.",
+    "intro": "2–3 yurishli tayyorgarlik bilan vilka. Ushbu darsda sizni 1400–1620 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1400,
+    "maxElo": 1620,
+    "themes": "fork",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_54",
+    "number": 54,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "pin",
+    "title": "Murakkab bog‘lashlar",
+    "summary": "Bog‘langan figuraga bosimni oshirish.",
+    "intro": "Bog‘langan figuraga bosimni oshirish. Ushbu darsda sizni 1420–1640 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1420,
+    "maxElo": 1640,
+    "themes": "pin",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_55",
+    "number": 55,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "pin",
+    "title": "Murakkab shashkalar",
+    "summary": "Endshpil va o‘yin o‘rtasida shashka.",
+    "intro": "Endshpil va o‘yin o‘rtasida shashka. Ushbu darsda sizni 1450–1660 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1450,
+    "maxElo": 1660,
+    "themes": "skewer",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_56",
+    "number": 56,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "knight",
+    "title": "Kichik figuraga aylantirish",
+    "summary": "Otga chiqib vilka yoki mat berish.",
+    "intro": "Otga chiqib vilka yoki mat berish. Ushbu darsda sizni 1450–1680 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1450,
+    "maxElo": 1680,
+    "themes": "underPromotion,promotion",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_57",
+    "number": 57,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "king-mate",
+    "title": "3 yurishda mat I",
+    "summary": "Chuqur hisob-kitobli matlar.",
+    "intro": "Chuqur hisob-kitobli matlar. Ushbu darsda sizni 1480–1700 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1480,
+    "maxElo": 1700,
+    "themes": "mateIn3",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_58",
+    "number": 58,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "king-mate",
+    "title": "3 yurishda mat II",
+    "summary": "Qurbonlik bilan 3 yurishda mat.",
+    "intro": "Qurbonlik bilan 3 yurishda mat. Ushbu darsda sizni 1500–1700 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1500,
+    "maxElo": 1700,
+    "themes": "mateIn3,sacrifice",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_59",
+    "number": 59,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "center",
+    "title": "O‘yin o‘rtasi taktikasi",
+    "summary": "Murakkab pozitsiyalarda hal qiluvchi zarba.",
+    "intro": "Murakkab pozitsiyalarda hal qiluvchi zarba. Ushbu darsda sizni 1500–1700 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1500,
+    "maxElo": 1700,
+    "themes": "middlegame",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_60",
+    "number": 60,
+    "section": 3,
+    "sectionTitle": "Taktikalar",
+    "theme": "amber",
+    "iconKey": "trophy",
+    "title": "3-bo‘lim yakuniy sinovi",
+    "summary": "Taktikalar bo‘yicha 10 ta master sinov.",
+    "intro": "Taktikalar bo‘yicha 10 ta master sinov. Ushbu darsda sizni 1350–1700 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1350,
+    "maxElo": 1700,
+    "themes": "sacrifice,discoveredAttack,fork",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_61",
+    "number": 61,
     "section": 4,
-    "sectionTitle": "Kuchli daraja",
+    "sectionTitle": "Kuchli daraja va Endshpil",
     "theme": "purple",
-    "iconType": "trophy",
-    "title": "Endshpil va Qurbonliklar",
-    "summary": "Shoh + Ruh mati, kvadrat qoidasi, oppozitsiya va chiroyli qurbonliklar.",
-    "intro": "O‘yin yakunida har bir yurish oltindan qimmat. Eng muhim endshpil va qurbonlik usullarini mustahkamlang!",
-    "challenges": [
-      {
-        "fen": "6k1/8/6K1/8/8/8/8/R7 w - - 0 1",
-        "coach": "Ruh va Shoh mati: Shohlar qarama-qarshi turibdi — a1 ruhi bilan 8-qatorda mat bering!",
-        "wrongHint": "a1 ruhini a8 katagiga olib chiqing.",
-        "moveUci": "a1a8",
-        "showArrow": true
-      },
-      {
-        "fen": "k7/8/8/8/3p4/8/7K/8 w - - 0 1",
-        "coach": "Kvadrat qoidasi: Qora piyoda d1 ga yugurmoqda. Kg3 bilan piyodaning kvadratiga kiring!",
-        "wrongHint": "h2 shohini g3 katagiga yuring.",
-        "moveUci": "h2g3",
-        "showArrow": true
-      },
-      {
-        "fen": "4k3/8/8/4P3/4K3/8/8/8 w - - 0 1",
-        "coach": "Oppozitsiya: Shohni piyoda oldiga (f5 ga) olib chiqib, piyodaga farzin yo‘lini oching!",
-        "wrongHint": "e4 shohini f5 katagiga yuring.",
-        "moveUci": "e4f5",
-        "showArrow": false
-      },
-      {
-        "fen": "2kr3r/pp1n1ppp/2p5/8/5B2/2Q5/PPP2PPP/2KR1B1R w - - 0 1",
-        "coach": "Boden mati! Ikki Fil bilan mat qilish uchun Farzinni c6 ga qurbon qiling!",
-        "wrongHint": "c3 farzini bilan c6 piyodasini urib shoh bering (bxc6 dan keyin Ba6#!).",
-        "moveUci": "c3c6",
-        "showArrow": false
-      },
-      {
-        "fen": "r2qkbnr/ppp2ppp/2np4/4N3/2B1P1b1/2N5/PPPP1PPP/R1BQK2R w KQkq - 0 5",
-        "coach": "Legal mati! f7 zaif nuqtasiga Fil bilan zarba bering.",
-        "wrongHint": "c4 fili bilan f7 piyodasini urib shoh bering.",
-        "moveUci": "c4f7",
-        "showArrow": false
-      },
-      {
-        "fen": "5rk1/p4ppp/1r6/8/2B5/5Q2/5PPP/4R1K1 w - - 0 1",
-        "coach": "Master kombinatsiyasi! c4 fili f7 ni bog‘lab turibdi — Farzin bilan f7 ni qurbon qilib, Re8# matini tayyorlang!",
-        "wrongHint": "f3 farzini bilan f7 piyodasini urib shoh bering.",
-        "moveUci": "f3f7",
-        "showArrow": false
-      }
-    ]
+    "iconKey": "king-mate",
+    "title": "Farzin qurbonliklari I",
+    "summary": "Mat uchun Farzinni fido qilish.",
+    "intro": "Mat uchun Farzinni fido qilish. Ushbu darsda sizni 1700–1950 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1700,
+    "maxElo": 1950,
+    "themes": "sacrifice,mateIn2",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_62",
+    "number": 62,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "king-mate",
+    "title": "Farzin qurbonliklari II",
+    "summary": "3 yurishli Farzin qurboni kombinatsiyalari.",
+    "intro": "3 yurishli Farzin qurboni kombinatsiyalari. Ushbu darsda sizni 1750–2000 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1750,
+    "maxElo": 2000,
+    "themes": "sacrifice,mateIn3",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_63",
+    "number": 63,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "castle",
+    "title": "Ruh qurbonliklari",
+    "summary": "Sifat va Ruh qurboni bilan hujum.",
+    "intro": "Sifat va Ruh qurboni bilan hujum. Ushbu darsda sizni 1750–2020 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1750,
+    "maxElo": 2020,
+    "themes": "sacrifice,kingsideAttack",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_64",
+    "number": 64,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "center",
+    "title": "Sokin hal qiluvchi yurish",
+    "summary": "Shoh bermasdan raqibni chorasiz qoldirish.",
+    "intro": "Shoh bermasdan raqibni chorasiz qoldirish. Ushbu darsda sizni 1800–2050 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1800,
+    "maxElo": 2050,
+    "themes": "quietMove,middlegame",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_65",
+    "number": 65,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "move",
+    "title": "Piyoda endshpili I",
+    "summary": "Oppozitsiya va kalit kataklar.",
+    "intro": "Oppozitsiya va kalit kataklar. Ushbu darsda sizni 1800–2080 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1800,
+    "maxElo": 2080,
+    "themes": "endgame",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_66",
+    "number": 66,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "move",
+    "title": "Piyoda endshpili II",
+    "summary": "O‘tuvchi piyoda va kvadrat qoidasi.",
+    "intro": "O‘tuvchi piyoda va kvadrat qoidasi. Ushbu darsda sizni 1850–2100 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1850,
+    "maxElo": 2100,
+    "themes": "endgame,promotion",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_67",
+    "number": 67,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "castle",
+    "title": "Ruh endshpili I",
+    "summary": "Faol ruh va kesib qo‘yilgan shoh.",
+    "intro": "Faol ruh va kesib qo‘yilgan shoh. Ushbu darsda sizni 1850–2120 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1850,
+    "maxElo": 2120,
+    "themes": "endgame",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_68",
+    "number": 68,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "castle",
+    "title": "Ruh endshpili II",
+    "summary": "Lyusena va Filidor g‘oyalari.",
+    "intro": "Lyusena va Filidor g‘oyalari. Ushbu darsda sizni 1900–2150 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1900,
+    "maxElo": 2150,
+    "themes": "endgame",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_69",
+    "number": 69,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "knight",
+    "title": "Fil va Ot endshpili",
+    "summary": "Yengil figuralar kurashi.",
+    "intro": "Yengil figuralar kurashi. Ushbu darsda sizni 1900–2180 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1900,
+    "maxElo": 2180,
+    "themes": "endgame",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_70",
+    "number": 70,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "king-mate",
+    "title": "Farzin endshpili",
+    "summary": "Abadiy shohdan qochib piyodani o‘tkazish.",
+    "intro": "Abadiy shohdan qochib piyodani o‘tkazish. Ushbu darsda sizni 1950–2200 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1950,
+    "maxElo": 2200,
+    "themes": "endgame",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_71",
+    "number": 71,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "king-mate",
+    "title": "4 yurishda mat",
+    "summary": "Uzoq majburiy mat zanjirlari.",
+    "intro": "Uzoq majburiy mat zanjirlari. Ushbu darsda sizni 1950–2250 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 1950,
+    "maxElo": 2250,
+    "themes": "mateIn4,mateIn3",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_72",
+    "number": 72,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "capture",
+    "title": "Chuqur chalg‘itishlar",
+    "summary": "Bir nechta himoyachini ortiqcha yuklash.",
+    "intro": "Bir nechta himoyachini ortiqcha yuklash. Ushbu darsda sizni 2000–2280 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 2000,
+    "maxElo": 2280,
+    "themes": "deflection,sacrifice",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_73",
+    "number": 73,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "bolt",
+    "title": "Giper-taktik kombinatsiyalar",
+    "summary": "2000+ ELO darajasidagi zarbalar.",
+    "intro": "2000+ ELO darajasidagi zarbalar. Ushbu darsda sizni 2000–2300 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 2000,
+    "maxElo": 2300,
+    "themes": "sacrifice,discoveredAttack",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_74",
+    "number": 74,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "king-mate",
+    "title": "Shoh hujumi: Master I",
+    "summary": "To‘liq shoh qanoti shturmi.",
+    "intro": "To‘liq shoh qanoti shturmi. Ushbu darsda sizni 2050–2350 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 2050,
+    "maxElo": 2350,
+    "themes": "kingsideAttack,sacrifice",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_75",
+    "number": 75,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "bolt",
+    "title": "Shoh hujumi: Master II",
+    "summary": "Ikkala fil bilan shoh qal’asini buzish.",
+    "intro": "Ikkala fil bilan shoh qal’asini buzish. Ushbu darsda sizni 2100–2400 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 2100,
+    "maxElo": 2400,
+    "themes": "kingsideAttack,mateIn3",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_76",
+    "number": 76,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "shield",
+    "title": "Taktik himoya (Master)",
+    "summary": "Yagona qutqaruvchi yurishni topish.",
+    "intro": "Yagona qutqaruvchi yurishni topish. Ushbu darsda sizni 2100–2400 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 2100,
+    "maxElo": 2400,
+    "themes": "defensiveMove,middlegame",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_77",
+    "number": 77,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "scale",
+    "title": "Pozitsion qurbonlik",
+    "summary": "Uzoq muddatli ustunlik uchun qurbonlik.",
+    "intro": "Uzoq muddatli ustunlik uchun qurbonlik. Ushbu darsda sizni 2150–2450 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 2150,
+    "maxElo": 2450,
+    "themes": "sacrifice,middlegame",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_78",
+    "number": 78,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "fork",
+    "title": "Grandmaster taktikasi I",
+    "summary": "2200+ ELO sara Lichess masalalari.",
+    "intro": "2200+ ELO sara Lichess masalalari. Ushbu darsda sizni 2200–2500 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 2200,
+    "maxElo": 2500,
+    "themes": "fork,pin,skewer",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_79",
+    "number": 79,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "bolt",
+    "title": "Grandmaster taktikasi II",
+    "summary": "2300+ ELO chuqur kombinatsiyalar.",
+    "intro": "2300+ ELO chuqur kombinatsiyalar. Ushbu darsda sizni 2250–2600 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 2250,
+    "maxElo": 2600,
+    "themes": "sacrifice,mateIn3",
+    "taskCount": 10
+  },
+  {
+    "id": "ls_80",
+    "number": 80,
+    "section": 4,
+    "sectionTitle": "Kuchli daraja va Endshpil",
+    "theme": "purple",
+    "iconKey": "trophy",
+    "title": "Akademiya Bitiruv Sinovi",
+    "summary": "Eng kuchli 10 ta Master topshirig‘i!",
+    "intro": "Eng kuchli 10 ta Master topshirig‘i! Ushbu darsda sizni 2000–2600 ELO darajasidagi 10 ta interaktiv topshiriq kutmoqda!",
+    "minElo": 2000,
+    "maxElo": 2600,
+    "themes": "sacrifice,mateIn3,endgame",
+    "taskCount": 10
   }
 ];
 

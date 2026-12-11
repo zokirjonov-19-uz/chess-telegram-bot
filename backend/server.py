@@ -300,6 +300,25 @@ async def puzzles_rush_handler(request: web.Request):
     })
 
 
+
+async def learn_lesson_handler(request: web.Request):
+    try:
+        min_elo = int(request.query.get("min_elo", "200"))
+        max_elo = int(request.query.get("max_elo", "3000"))
+        count = min(20, max(1, int(request.query.get("count", "10"))))
+    except ValueError:
+        min_elo, max_elo, count = 200, 3000, 10
+
+    themes_raw = request.query.get("themes", "")
+    theme_tags = [t.strip() for t in themes_raw.split(",") if t.strip()]
+    puzzles, total_in_db = query_puzzles(min_elo, max_elo, count, [], theme_tags)
+    return web.json_response({
+        "challenges": puzzles,
+        "totalInDb": total_in_db,
+        "source": "sqlite",
+    })
+
+
 async def puzzles_stats_handler(_request: web.Request):
     return web.json_response(query_puzzles_stats())
 
@@ -454,6 +473,7 @@ async def main():
     app.router.add_get("/api/puzzles", puzzles_handler)
     app.router.add_get("/api/puzzles/rush", puzzles_rush_handler)
     app.router.add_get("/api/puzzles/stats", puzzles_stats_handler)
+    app.router.add_get("/api/learn/lesson", learn_lesson_handler)
     app.router.add_get("/ws/{room_id}", chess_ws_handler)
 
     dist_dir = os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")

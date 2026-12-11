@@ -1217,7 +1217,7 @@ export default function App() {
       : screen === 'puzzles'
       ? `Puzzles ELO: ${puzzleProfile.elo} • 🔥 ${puzzleProfile.streak}`
       : screen === 'learn'
-      ? `Ta'lim • ${learnProgress.completedLessons.length}/12 dars • ${learnProgress.completedOpenings.length}/52 debyut`
+      ? `Ta'lim • ${learnProgress.completedLessons.length}/80 dars • ${learnProgress.completedOpenings.length}/52 debyut`
       : screen === 'history'
       ? `Jami saqlangan o‘yinlar: ${savedGames.length}`
       : screen === 'review'

@@ -2666,3 +2666,305 @@ body {
   margin-bottom: 14px;
 }
 
+
+/* ==================== LEARN V8: AUTHENTIC CHESS.COM 2:1 ISOMETRIC UI ==================== */
+.coach-avatar-img-wrap {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.14), rgba(15, 23, 42, 0.6));
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.coach-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sheet-coach-img {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.sec-tabs-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.sec-tab-pill {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--muted);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 7px 3px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sec-tab-pill.active.theme-teal {
+  background: rgba(27, 172, 166, 0.32);
+  border-color: #2dd4bf;
+  color: #ffffff;
+}
+
+.sec-tab-pill.active.theme-green {
+  background: rgba(129, 182, 76, 0.32);
+  border-color: #a3e635;
+  color: #ffffff;
+}
+
+.sec-tab-pill.active.theme-amber {
+  background: rgba(230, 145, 44, 0.32);
+  border-color: #fbbf24;
+  color: #ffffff;
+}
+
+.sec-tab-pill.active.theme-purple {
+  background: rgba(139, 92, 246, 0.34);
+  border-color: #c4b5fd;
+  color: #ffffff;
+}
+
+/* 2:1 Isometric Chessboard Stage */
+.chesscom-iso-stage {
+  width: 100%;
+  border-radius: 20px;
+  position: relative;
+  overflow: hidden;
+  padding: 20px 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.55), 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.chesscom-iso-stage.theme-teal { background-color: #162a2c; }
+.chesscom-iso-stage.theme-green { background-color: #1c281c; }
+.chesscom-iso-stage.theme-amber { background-color: #2a2117; }
+.chesscom-iso-stage.theme-purple { background-color: #201a2e; }
+
+/* Subtle isometric diamond checkerboard pattern like Chess.com */
+.chesscom-iso-grid-bg {
+  position: absolute;
+  inset: -40%;
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.045) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.045) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.045) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.045) 75%);
+  background-size: 92px 92px;
+  background-position: 0 0, 0 46px, 46px -46px, -46px 0;
+  transform: scaleY(0.62);
+  pointer-events: none;
+}
+
+.chesscom-iso-track {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chesscom-iso-row {
+  position: relative;
+  height: 78px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.iso-tile-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.18s ease;
+}
+
+.iso-tile-slot.col-left {
+  transform: translateX(-74px);
+}
+
+.iso-tile-slot.col-center {
+  transform: translateX(0);
+}
+
+.iso-tile-slot.col-right {
+  transform: translateX(74px);
+}
+
+/* Upright 3D White Chess Pieces on opposite empty squares */
+.iso-3d-piece {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 10px rgba(0, 0, 0, 0.58));
+  z-index: 3;
+}
+
+.iso-3d-piece.decor-right {
+  right: 22px;
+  top: -6px;
+}
+
+.iso-3d-piece.decor-left {
+  left: 22px;
+  top: -6px;
+}
+
+/* Flat 2:1 Isometric Beveled Diamond Tile (Chess.com authentic look) */
+.chesscom-iso-tile {
+  width: 78px;
+  height: 78px;
+  border-radius: 18px;
+  border: none;
+  transform: scaleY(0.6) rotate(45deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  padding: 0;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.chesscom-iso-tile:active {
+  transform: scaleY(0.6) rotate(45deg) scale(0.95);
+}
+
+.chesscom-iso-tile.theme-teal {
+  background: linear-gradient(145deg, #2b5a60, #1f4449);
+  box-shadow: 7px 7px 0 #132c30, 0 12px 20px rgba(0, 0, 0, 0.5);
+}
+
+.chesscom-iso-tile.theme-green {
+  background: linear-gradient(145deg, #3b5934, #2b4426);
+  box-shadow: 7px 7px 0 #1b2d18, 0 12px 20px rgba(0, 0, 0, 0.5);
+}
+
+.chesscom-iso-tile.theme-amber {
+  background: linear-gradient(145deg, #684623, #4c3117);
+  box-shadow: 7px 7px 0 #2e1d0d, 0 12px 20px rgba(0, 0, 0, 0.5);
+}
+
+.chesscom-iso-tile.theme-purple {
+  background: linear-gradient(145deg, #4b3878, #36275a);
+  box-shadow: 7px 7px 0 #211738, 0 12px 20px rgba(0, 0, 0, 0.5);
+}
+
+.chesscom-iso-tile.done {
+  background: linear-gradient(145deg, #6fb340, #518c29);
+  box-shadow: 7px 7px 0 #355e1a, 0 10px 18px rgba(107, 179, 64, 0.35);
+}
+
+.chesscom-iso-tile.is-next {
+  background: linear-gradient(145deg, #a6e35c, #79bd34);
+  box-shadow:
+    7px 7px 0 #4d801c,
+    0 0 28px rgba(166, 227, 92, 0.72);
+}
+
+.chesscom-iso-tile.focused:not(.is-next) {
+  outline: 3px solid rgba(255, 255, 255, 0.85);
+}
+
+/* Counter-rotate icon so it sits upright on the flat diamond */
+.chesscom-tile-surface {
+  transform: rotate(-45deg) scaleY(1.38);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
+
+.chesscom-tile-icon {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  opacity: 0.72;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+
+.chesscom-iso-tile.is-next .chesscom-tile-icon,
+.chesscom-iso-tile.focused .chesscom-tile-icon {
+  opacity: 1;
+}
+
+.tile-done-check {
+  font-size: 26px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+
+.chesscom-next-bubble {
+  position: absolute;
+  top: -22px;
+  background: #ffffff;
+  color: #18181b;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 3px 10px;
+  border-radius: 8px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  z-index: 6;
+  white-space: nowrap;
+}
+
+.chesscom-next-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 5px 5px 0 5px;
+  border-style: solid;
+  border-color: #ffffff transparent transparent transparent;
+}
+
+.chesscom-section-footer {
+  position: relative;
+  z-index: 4;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.chesscom-section-footer span {
+  font-size: 17px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.chesscom-section-footer small {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.lib-png-icon {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
