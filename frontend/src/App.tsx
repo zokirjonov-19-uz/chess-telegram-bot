@@ -19,8 +19,19 @@ import {
   EngineEval,
   MoveRating,
 } from './engine/moveClassifier';
+import {
+  SavedGameRecord,
+  loadGameHistory,
+  saveGameToHistory,
+  deleteGameFromHistory,
+  clearGameHistory,
+  computeStats,
+  formatShortDate,
+} from './utils/gameHistory';
 
 const ADMIN_TG_ID = 7559431670;
+
+type AppScreen = 'home' | 'bot_setup' | 'friend_setup' | 'history' | 'play' | 'review';
 
 interface TimePreset {
   id: string;
@@ -43,11 +54,11 @@ const TIME_PRESETS: TimePreset[] = [
   { id: '30+0', label: '30 min', group: 'rapid', initialSec: 1800, incrementSec: 0 },
 ];
 
-const DIFFICULTY_LABELS: { id: BotDifficulty; name: string; elo: string; avatar: string }[] = [
-  { id: 'easy', name: 'Oson', elo: '600', avatar: '🙂' },
-  { id: 'medium', name: 'O‘rtacha', elo: '1100', avatar: '😎' },
-  { id: 'hard', name: 'Qiyin', elo: '1600', avatar: '🧠' },
-  { id: 'master', name: 'Master', elo: '2400', avatar: '👑' },
+const DIFFICULTY_LABELS: { id: BotDifficulty; name: string; elo: string; avatar: string; tagline: string }[] = [
+  { id: 'easy', name: 'Oson', elo: '600', avatar: '🙂', tagline: 'Yangi boshlovchilar uchun' },
+  { id: 'medium', name: 'O‘rtacha', elo: '1100', avatar: '😎', tagline: 'Havaskor o‘yinchilar uchun' },
+  { id: 'hard', name: 'Qiyin', elo: '1600', avatar: '🧠', tagline: 'Kuchli taktik raqib' },
+  { id: 'master', name: 'Master', elo: '2400', avatar: '👑', tagline: 'Stockfish to‘liq kuchi' },
 ];
 
 const PIECE_VAL: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -142,24 +153,40 @@ interface LiveMoveBadgeRecord {
   mateWhite?: number;
 }
 
+interface ReviewContextState {
+  pgn: string;
+  whiteName: string;
+  blackName: string;
+  winnerTitle: string;
+  returnTo: AppScreen;
+}
+
 export default function App() {
-  const initialUrlRoom = new URLSearchParams(window.location.search).get('room');
+  const initialUrlRoom = new URLSearchParams(window.location.search).get('room')?.trim() || '';
   const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
   const tgUserName = tgUser?.first_name || 'Siz';
   const tgUserId = Number(tgUser?.id || 0);
   const isAdmin = tgUserId === ADMIN_TG_ID;
 
+  // Taklif havolasi (?room=...) bilan kirilsa darhol o'yinga kiradi; aks holda Bosh sahifa (Home)
+  const [screen, setScreen] = useState<AppScreen>(initialUrlRoom ? 'play' : 'home');
   const [gameMode, setGameMode] = useState<'bot' | 'friend'>(
     initialUrlRoom ? 'friend' : 'bot'
   );
   const [roomId, setRoomId] = useState<string>(() => initialUrlRoom || generateRoomCode());
+  const [joinCodeInput, setJoinCodeInput] = useState<string>('');
 
-  const [showSetup, setShowSetup] = useState<boolean>(!initialUrlRoom);
+  // Bot & Vaqt sozlamalari
   const [botLevel, setBotLevel] = useState<BotDifficulty>('medium');
   const [colorChoice, setColorChoice] = useState<'w' | 'b' | 'random'>('w');
   const [playerBotColor, setPlayerBotColor] = useState<'w' | 'b'>('w');
   const [timePresetId, setTimePresetId] = useState<string>('5+0');
   const [liveEvalEnabled, setLiveEvalEnabled] = useState<boolean>(true);
+
+  // O'yinlar tarixi (localStorage)
+  const [savedGames, setSavedGames] = useState<SavedGameRecord[]>(() => loadGameHistory());
+  const [reviewContext, setReviewContext] = useState<ReviewContextState | null>(null);
+  const savedSessionIdsRef = useRef<Set<number>>(new Set());
 
   // Admin Auto-Play holati (faqat Admin ID: 7559431670 uchun)
   const [autoPlayEnabled, setAutoPlayEnabled] = useState<boolean>(false);
@@ -173,16 +200,14 @@ export default function App() {
   const [game, setGame] = useState(() => new Chess());
   const gameRef = useRef<Chess>(game);
   gameRef.current = game;
-  const [screen, setScreen] = useState<'play' | 'review'>('play');
+
   const [gameResult, setGameResult] = useState<GameResultState | null>(null);
   const [showResultModal, setShowResultModal] = useState(false);
 
-  // Taslim / Durang tanlash oynasi va raqib durang taklifi
   const [showResignDrawModal, setShowResignDrawModal] = useState(false);
   const [incomingDrawFrom, setIncomingDrawFrom] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  // Pastki yurishlar ro'yxatidan ma'lum bir yurishga qaytib ko'rish (null = jonli holat)
   const [viewPly, setViewPly] = useState<number | null>(null);
   const moveStripRef = useRef<HTMLDivElement | null>(null);
 
@@ -205,7 +230,6 @@ export default function App() {
   const evalEngineRef = useRef<StockfishEngine | null>(null);
   const autoEngineRef = useRef<StockfishEngine | null>(null);
 
-  // Har bir o'yin sessiyasi ID si va FEN kesh (barcha yurishlar baholanishi uchun!)
   const gameSessionRef = useRef<number>(1);
   const evalCacheRef = useRef<Map<string, PositionEval>>(new Map());
 
@@ -226,7 +250,6 @@ export default function App() {
     };
   }, []);
 
-  // Yangi yurish qo'shilganda yurishlar lentasini o'ngga siljitish
   useEffect(() => {
     if (viewPly === null && moveStripRef.current) {
       moveStripRef.current.scrollLeft = moveStripRef.current.scrollWidth;
@@ -242,32 +265,6 @@ export default function App() {
     setLegalTargets([]);
     setHintArrow([]);
   }, []);
-
-  // Vaqt tugashini kuzatish
-  useEffect(() => {
-    if (
-      gameResult !== null ||
-      selectedTimePreset.initialSec === 0 ||
-      game.history().length === 0
-    ) {
-      return;
-    }
-    if (whiteTime <= 0) {
-      finishGame({
-        winner: 'b',
-        title: 'Qoralar g‘alaba qozondi!',
-        reason: 'Oqlarning vaqti tugadi',
-        kind: 'timeout',
-      });
-    } else if (blackTime <= 0) {
-      finishGame({
-        winner: 'w',
-        title: 'Oqlar g‘alaba qozondi!',
-        reason: 'Qoralarning vaqti tugadi',
-        kind: 'timeout',
-      });
-    }
-  }, [whiteTime, blackTime, gameResult, selectedTimePreset, game, finishGame]);
 
   const checkChessGameOver = useCallback(
     (chessInstance: Chess) => {
@@ -298,7 +295,33 @@ export default function App() {
     [finishGame]
   );
 
-  // HAR BIR yurishni (ham sizniki, ham raqib/botniki) navbat bilan bexato tahlil qilish
+  // Vaqt tugashini kuzatish
+  useEffect(() => {
+    if (
+      screen !== 'play' ||
+      gameResult !== null ||
+      selectedTimePreset.initialSec === 0 ||
+      game.history().length === 0
+    ) {
+      return;
+    }
+    if (whiteTime <= 0) {
+      finishGame({
+        winner: 'b',
+        title: 'Qoralar g‘alaba qozondi!',
+        reason: 'Oqlarning vaqti tugadi',
+        kind: 'timeout',
+      });
+    } else if (blackTime <= 0) {
+      finishGame({
+        winner: 'w',
+        title: 'Oqlar g‘alaba qozondi!',
+        reason: 'Qoralarning vaqti tugadi',
+        kind: 'timeout',
+      });
+    }
+  }, [screen, whiteTime, blackTime, gameResult, selectedTimePreset, game, finishGame]);
+
   const evaluateMoveInQueue = useCallback(
     async (
       sessionId: number,
@@ -387,7 +410,7 @@ export default function App() {
           )
         );
       } catch {
-        // Worker to'xtatilganda jim o'tkazamiz
+        // ignore
       }
     },
     [liveEvalEnabled]
@@ -459,10 +482,10 @@ export default function App() {
     [selectedTimePreset, checkChessGameOver, evaluateMoveInQueue]
   );
 
+  // Taymer sanagichi
   useEffect(() => {
     if (
       screen !== 'play' ||
-      showSetup ||
       gameResult !== null ||
       selectedTimePreset.initialSec === 0 ||
       game.history().length === 0
@@ -480,11 +503,11 @@ export default function App() {
     }, 100);
 
     return () => window.clearInterval(interval);
-  }, [game, screen, showSetup, gameResult, selectedTimePreset]);
+  }, [game, screen, gameResult, selectedTimePreset]);
 
   // Bot yurishi
   useEffect(() => {
-    if (gameMode !== 'bot' || screen !== 'play' || showSetup) return;
+    if (gameMode !== 'bot' || screen !== 'play') return;
     if (gameResult !== null || game.isGameOver()) return;
     if (game.turn() === playerBotColor) return;
 
@@ -523,10 +546,10 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [game, gameMode, playerBotColor, botLevel, screen, showSetup, gameResult, applyMoveToGame]);
+  }, [game, gameMode, playerBotColor, botLevel, screen, gameResult, applyMoveToGame]);
 
   const resetGame = useCallback(
-    (presetOverride?: TimePreset) => {
+    (presetOverride?: TimePreset, targetScreen: AppScreen = 'play') => {
       const preset = presetOverride || selectedTimePreset;
       gameSessionRef.current += 1;
       evalCacheRef.current.clear();
@@ -535,7 +558,8 @@ export default function App() {
       setShowResultModal(false);
       setShowResignDrawModal(false);
       setIncomingDrawFrom(null);
-      setScreen('play');
+      setReviewContext(null);
+      setScreen(targetScreen);
       setViewPly(null);
       setIsBotThinking(false);
       setIsAutoThinking(false);
@@ -635,6 +659,9 @@ export default function App() {
     resetGame();
   }, [resetGame]);
 
+  const socketEnabled =
+    gameMode === 'friend' && (screen === 'play' || screen === 'friend_setup');
+
   const {
     myColor,
     status: socketStatus,
@@ -650,7 +677,7 @@ export default function App() {
     sendGameOver,
   } = useChessSocket({
     roomId,
-    enabled: gameMode === 'friend',
+    enabled: socketEnabled,
     onInitMoves: handleInitMoves,
     onOpponentMove: handleOpponentMove,
     onOpponentResign: handleOpponentResign,
@@ -660,9 +687,65 @@ export default function App() {
     onRematch: handleRematchCb,
   });
 
-  const activeColor = gameMode === 'bot' ? playerBotColor : myColor;
+  // Do'st xonaga qo'shilganda friend_setup dan avtomatik taxtaga o'tish
+  useEffect(() => {
+    if (screen === 'friend_setup' && gameMode === 'friend' && opponentJoined) {
+      setScreen('play');
+      showToast('Do‘stingiz qo‘shildi! O‘yin boshlandi.');
+    }
+  }, [screen, gameMode, opponentJoined, showToast]);
 
-  // ADMIN AUTO-PLAY: Bot va Odam bilan o'yinda avtomatik eng kuchli yurish
+  const activeColor = gameMode === 'bot' ? playerBotColor : myColor;
+  const currentBotMeta = DIFFICULTY_LABELS.find((d) => d.id === botLevel)!;
+
+  // O'yin tugaganda tarixga avtomatik saqlash (localStorage)
+  useEffect(() => {
+    if (!gameResult) return;
+    const sessionId = gameSessionRef.current;
+    if (savedSessionIdsRef.current.has(sessionId)) return;
+
+    const pgn = gameRef.current.pgn();
+    const movesCount = gameRef.current.history().length;
+    if (movesCount === 0 || !pgn) return;
+
+    savedSessionIdsRef.current.add(sessionId);
+
+    const mySide: 'w' | 'b' = activeColor === 'b' ? 'b' : 'w';
+    const outcome: 'win' | 'loss' | 'draw' =
+      gameResult.winner === 'draw'
+        ? 'draw'
+        : gameResult.winner === mySide
+        ? 'win'
+        : 'loss';
+
+    const oppLabel =
+      gameMode === 'bot'
+        ? `${currentBotMeta.name} (${currentBotMeta.elo})`
+        : opponentName;
+
+    const whiteName = mySide === 'w' ? tgUserName : oppLabel;
+    const blackName = mySide === 'b' ? tgUserName : oppLabel;
+
+    const record: SavedGameRecord = {
+      id: `${Date.now()}-${sessionId}`,
+      dateIso: new Date().toISOString(),
+      mode: gameMode,
+      opponentName: oppLabel,
+      myColor: mySide,
+      whiteName,
+      blackName,
+      outcome,
+      resultTitle: gameResult.title,
+      reason: gameResult.reason,
+      movesCount,
+      timeLabel: selectedTimePreset.label,
+      pgn,
+    };
+
+    setSavedGames(saveGameToHistory(record));
+  }, [gameResult, activeColor, gameMode, currentBotMeta, opponentName, tgUserName, selectedTimePreset]);
+
+  // ADMIN AUTO-PLAY
   const currentGameFen = game.fen();
 
   useEffect(() => {
@@ -671,7 +754,7 @@ export default function App() {
       return;
     }
     const curGame = gameRef.current;
-    if (screen !== 'play' || showSetup || gameResult !== null || curGame.isGameOver()) {
+    if (screen !== 'play' || gameResult !== null || curGame.isGameOver()) {
       setIsAutoThinking(false);
       return;
     }
@@ -730,7 +813,6 @@ export default function App() {
     autoPlayEnabled,
     currentGameFen,
     screen,
-    showSetup,
     gameResult,
     gameMode,
     playerBotColor,
@@ -796,16 +878,39 @@ export default function App() {
     return executePlayerMove(sourceSquare, targetSquare);
   };
 
-  const handleStartMatch = () => {
+  const handleStartBotMatch = () => {
     const chosenColor: 'w' | 'b' =
       colorChoice === 'random'
         ? Math.random() < 0.5
           ? 'w'
           : 'b'
         : colorChoice;
+    setGameMode('bot');
     setPlayerBotColor(chosenColor);
-    resetGame(selectedTimePreset);
-    setShowSetup(false);
+    resetGame(selectedTimePreset, 'play');
+  };
+
+  const handleOpenFriendLobby = () => {
+    const freshRoom = generateRoomCode();
+    setGameMode('friend');
+    setRoomId(freshRoom);
+    setJoinCodeInput('');
+    resetGame(selectedTimePreset, 'friend_setup');
+  };
+
+  const handleJoinByCode = () => {
+    const cleaned = joinCodeInput
+      .trim()
+      .replace(/.*start=/i, '')
+      .replace(/.*room=/i, '')
+      .replace(/[^a-zA-Z0-9_-]/g, '');
+    if (cleaned.length < 3) {
+      showToast('To‘g‘ri xona kodini kiriting');
+      return;
+    }
+    setGameMode('friend');
+    setRoomId(cleaned);
+    resetGame(selectedTimePreset, 'play');
   };
 
   const handleInviteFriend = () => {
@@ -896,7 +1001,31 @@ export default function App() {
     setGame(next);
   };
 
-  // Ko'rsatilayotgan pozitsiya (jonli yoki tanlangan yurish)
+  const openCurrentGameReview = () => {
+    const oppLabel =
+      gameMode === 'bot' ? currentBotMeta.name : opponentName;
+    const mySide: 'w' | 'b' = activeColor === 'b' ? 'b' : 'w';
+    setReviewContext({
+      pgn: game.pgn(),
+      whiteName: mySide === 'w' ? tgUserName : oppLabel,
+      blackName: mySide === 'b' ? tgUserName : oppLabel,
+      winnerTitle: gameResult?.title || 'O‘yin tahlili',
+      returnTo: 'play',
+    });
+    setScreen('review');
+  };
+
+  const openSavedGameReview = (rec: SavedGameRecord, returnTo: AppScreen) => {
+    setReviewContext({
+      pgn: rec.pgn,
+      whiteName: rec.whiteName,
+      blackName: rec.blackName,
+      winnerTitle: rec.resultTitle,
+      returnTo,
+    });
+    setScreen('review');
+  };
+
   const viewedRecord =
     isViewingHistory && viewPly !== null ? liveBadges[viewPly] : liveBadges[liveBadges.length - 1];
   const displayedFen =
@@ -976,7 +1105,6 @@ export default function App() {
   }, [liveEvalEnabled, viewedRecord, isViewingHistory, gameResult, game]);
 
   const boardSize = Math.min(364, window.innerWidth - 24);
-  const currentBotMeta = DIFFICULTY_LABELS.find((d) => d.id === botLevel)!;
   const materialDiff = getMaterialDiff(displayedChess);
 
   const isBoardFlipped = activeColor === 'b';
@@ -993,6 +1121,8 @@ export default function App() {
   const bottomTime = bottomColor === 'w' ? whiteTime : blackTime;
   const topMat = topColor === 'w' ? materialDiff : -materialDiff;
   const bottomMat = bottomColor === 'w' ? materialDiff : -materialDiff;
+
+  const stats = useMemo(() => computeStats(savedGames), [savedGames]);
 
   const stepHistory = (dir: -1 | 1) => {
     if (liveBadges.length === 0) return;
@@ -1012,23 +1142,107 @@ export default function App() {
     }
   };
 
+  const renderTimeSelector = () => (
+    <div className="card glass-panel">
+      <div className="card-title">⏱ VAQT TANLASH</div>
+      <button
+        className={`time-full-btn ${timePresetId === 'none' ? 'active' : ''}`}
+        onClick={() => setTimePresetId('none')}
+      >
+        No Timer (Vaqtsiz)
+      </button>
+
+      <div className="time-group-label">🚀 Bullet</div>
+      <div className="time-grid">
+        {TIME_PRESETS.filter((t) => t.group === 'bullet').map((t) => (
+          <button
+            key={t.id}
+            className={`time-btn ${timePresetId === t.id ? 'active' : ''}`}
+            onClick={() => setTimePresetId(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="time-group-label">⚡ Blitz</div>
+      <div className="time-grid">
+        {TIME_PRESETS.filter((t) => t.group === 'blitz').map((t) => (
+          <button
+            key={t.id}
+            className={`time-btn ${timePresetId === t.id ? 'active' : ''}`}
+            onClick={() => setTimePresetId(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="time-group-label">⏱ Rapid</div>
+      <div className="time-grid">
+        {TIME_PRESETS.filter((t) => t.group === 'rapid').map((t) => (
+          <button
+            key={t.id}
+            className={`time-btn ${timePresetId === t.id ? 'active' : ''}`}
+            onClick={() => setTimePresetId(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  const isLobbyScreen =
+    screen === 'home' ||
+    screen === 'bot_setup' ||
+    screen === 'friend_setup' ||
+    screen === 'history';
+
+  const headerSub =
+    screen === 'home'
+      ? 'Chess.com uslubidagi Mini App'
+      : screen === 'bot_setup'
+      ? 'Bot darajasi va vaqtni tanlang'
+      : screen === 'friend_setup'
+      ? 'Xona yaratish yoki kod bilan qo‘shilish'
+      : screen === 'history'
+      ? `Jami saqlangan o‘yinlar: ${savedGames.length}`
+      : screen === 'review'
+      ? 'Stockfish Game Review'
+      : gameMode === 'bot'
+      ? isAutoThinking
+        ? '⚡ Auto tahlil qilmoqda...'
+        : isBotThinking
+        ? `${currentBotMeta.name} o‘ylamoqda...`
+        : `Bot: ${currentBotMeta.name} (${currentBotMeta.elo})`
+      : `${socketStatus} • ${roomId}`;
+
   return (
-    <div className="app-shell">
-      {/* Yuqori sarlavha */}
+    <div className={`app-shell ${isLobbyScreen ? 'with-nav-pad' : ''}`}>
+      {/* YUQORI SARLAVHA */}
       <header className="topbar glass-panel">
         <div className="topbar-left">
-          <span className="logo-pawn">♟</span>
+          {screen !== 'home' ? (
+            <button
+              className="back-circle-btn"
+              onClick={() => {
+                if (screen === 'review' && reviewContext) {
+                  setScreen(reviewContext.returnTo);
+                } else {
+                  setScreen('home');
+                }
+              }}
+              title="Ortga"
+            >
+              ←
+            </button>
+          ) : (
+            <span className="logo-pawn">♟</span>
+          )}
           <div className="topbar-text">
             <div className="topbar-title">Chess Bot</div>
-            <div className="topbar-sub">
-              {gameMode === 'bot'
-                ? isAutoThinking
-                  ? '⚡ Auto tahlil qilmoqda...'
-                  : isBotThinking
-                  ? `${currentBotMeta.name} o‘ylamoqda...`
-                  : `Bot: ${currentBotMeta.name} (${currentBotMeta.elo})`
-                : `${socketStatus} • ${roomId}`}
-            </div>
+            <div className="topbar-sub">{headerSub}</div>
           </div>
         </div>
 
@@ -1043,21 +1257,25 @@ export default function App() {
             </button>
           )}
           {screen === 'play' && (
-            <button
-              className="icon-chip"
-              onClick={() => setShowSetup((v) => !v)}
-              title="Sozlamalar"
-            >
-              ⚙
-            </button>
+            <>
+              <button
+                className="icon-chip"
+                onClick={() =>
+                  setScreen(gameMode === 'bot' ? 'bot_setup' : 'friend_setup')
+                }
+                title="Sozlamalar"
+              >
+                ⚙
+              </button>
+              <button
+                className="mode-btn"
+                onClick={openCurrentGameReview}
+                disabled={game.history().length === 0}
+              >
+                📊 Review
+              </button>
+            </>
           )}
-          <button
-            className="mode-btn"
-            onClick={() => setScreen(screen === 'play' ? 'review' : 'play')}
-            disabled={game.history().length === 0}
-          >
-            {screen === 'play' ? '📊 Review' : '♟ Taxta'}
-          </button>
         </div>
       </header>
 
@@ -1090,134 +1308,335 @@ export default function App() {
         </div>
       )}
 
-      {/* SOZLAMALAR EKRANI */}
-      {screen === 'play' && showSetup ? (
-        <div className="setup-screen">
-          <div className="segment-tabs glass-panel">
-            <button
-              className={`segment-btn ${gameMode === 'bot' ? 'active' : ''}`}
-              onClick={() => setGameMode('bot')}
-            >
-              🤖 Bot bilan
-            </button>
-            <button
-              className={`segment-btn ${gameMode === 'friend' ? 'active' : ''}`}
-              onClick={() => {
-                if (!initialUrlRoom) setRoomId(generateRoomCode());
-                setGameMode('friend');
-              }}
-            >
-              🤝 Do‘st bilan
-            </button>
-          </div>
-
-          {gameMode === 'bot' ? (
-            <div className="card glass-panel">
-              <div className="card-title">🤖 BOT DARAJASI VA RANG</div>
-              <div className="level-grid">
-                {DIFFICULTY_LABELS.map((lvl) => (
-                  <button
-                    key={lvl.id}
-                    className={`level-pill ${botLevel === lvl.id ? 'active' : ''}`}
-                    onClick={() => setBotLevel(lvl.id)}
-                  >
-                    <span className="lvl-emoji">{lvl.avatar}</span>
-                    <span>{lvl.name}</span>
-                    <small>{lvl.elo}</small>
-                  </button>
-                ))}
-              </div>
-              <div className="color-pick-row">
-                <span>Sizning rangingiz:</span>
-                <div className="color-icon-btns">
-                  <button
-                    className={colorChoice === 'w' ? 'active' : ''}
-                    onClick={() => setColorChoice('w')}
-                  >
-                    ♔ Oq
-                  </button>
-                  <button
-                    className={colorChoice === 'random' ? 'active' : ''}
-                    onClick={() => setColorChoice('random')}
-                  >
-                    ❓ Tasodifiy
-                  </button>
-                  <button
-                    className={colorChoice === 'b' ? 'active' : ''}
-                    onClick={() => setColorChoice('b')}
-                  >
-                    ♚ Qora
-                  </button>
+      {/* ==================== 1. BOSH SAHIFA (HOME LOBBY) ==================== */}
+      {screen === 'home' && (
+        <div className="home-screen">
+          <div className="profile-hero glass-panel">
+            <div className="profile-top">
+              <div className="profile-avatar-lg">♔</div>
+              <div className="profile-meta">
+                <div className="profile-name">
+                  {tgUserName} {isAdmin && <span className="admin-tag">ADMIN</span>}
+                </div>
+                <div className="profile-sub">
+                  {stats.total > 0
+                    ? `G‘alaba foizi: ${stats.winRate}% • ${stats.total} ta partiya`
+                    : 'Hali o‘yin o‘ynalmagan — birinchi partiyani boshlang!'}
                 </div>
               </div>
             </div>
-          ) : (
-            <div className="card glass-panel">
-              <div className="card-title">🤝 DO‘ST BILAN O‘YNASH</div>
-              <div className="invite-info">
-                <span>Xona kodi: {roomId}</span>
-                <small>{opponentJoined ? '✅ Raqib ulandi' : '⏳ Kutilmoqda'}</small>
+
+            <div className="stats-pill-row">
+              <div className="stat-box">
+                <strong className="stat-win">{stats.wins}</strong>
+                <span>G‘alaba</span>
               </div>
-              <button className="btn-invite" onClick={handleInviteFriend}>
-                {copiedNotice ? '✅ Havola nusxalandi!' : '🔗 Taklif havolasini yuborish'}
-              </button>
-            </div>
-          )}
-
-          <div className="card glass-panel">
-            <div className="card-title">⏱ VAQT TANLASH</div>
-            <button
-              className={`time-full-btn ${timePresetId === 'none' ? 'active' : ''}`}
-              onClick={() => setTimePresetId('none')}
-            >
-              No Timer (Vaqtsiz)
-            </button>
-
-            <div className="time-group-label">🚀 Bullet</div>
-            <div className="time-grid">
-              {TIME_PRESETS.filter((t) => t.group === 'bullet').map((t) => (
-                <button
-                  key={t.id}
-                  className={`time-btn ${timePresetId === t.id ? 'active' : ''}`}
-                  onClick={() => setTimePresetId(t.id)}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="time-group-label">⚡ Blitz</div>
-            <div className="time-grid">
-              {TIME_PRESETS.filter((t) => t.group === 'blitz').map((t) => (
-                <button
-                  key={t.id}
-                  className={`time-btn ${timePresetId === t.id ? 'active' : ''}`}
-                  onClick={() => setTimePresetId(t.id)}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="time-group-label">⏱ Rapid</div>
-            <div className="time-grid">
-              {TIME_PRESETS.filter((t) => t.group === 'rapid').map((t) => (
-                <button
-                  key={t.id}
-                  className={`time-btn ${timePresetId === t.id ? 'active' : ''}`}
-                  onClick={() => setTimePresetId(t.id)}
-                >
-                  {t.label}
-                </button>
-              ))}
+              <div className="stat-box">
+                <strong className="stat-draw">{stats.draws}</strong>
+                <span>Durang</span>
+              </div>
+              <div className="stat-box">
+                <strong className="stat-loss">{stats.losses}</strong>
+                <span>Mag‘lubiyat</span>
+              </div>
             </div>
           </div>
 
-          <button className="btn-primary big-green" onClick={handleStartMatch}>
-            ▶ Play (O‘yinni boshlash)
+          {game.history().length > 0 && !gameResult && (
+            <button
+              className="resume-banner glass-panel"
+              onClick={() => setScreen('play')}
+            >
+              <div>
+                <strong>▶ Davom etayotgan o‘yin</strong>
+                <small>
+                  {gameMode === 'bot'
+                    ? `Bot: ${currentBotMeta.name}`
+                    : `Do‘st xonasi: ${roomId}`}{' '}
+                  • {game.history().length} yurish
+                </small>
+              </div>
+              <span className="resume-arrow">→</span>
+            </button>
+          )}
+
+          <div className="home-action-grid">
+            <button
+              className="action-hero-card glass-panel"
+              onClick={() => setScreen('bot_setup')}
+            >
+              <div className="action-icon-wrap green">🤖</div>
+              <div className="action-text">
+                <div className="action-title">Bot bilan o‘ynash</div>
+                <div className="action-desc">
+                  4 xil daraja (600–2400) • Jonli tahlil va Hint
+                </div>
+              </div>
+              <span className="action-chevron">›</span>
+            </button>
+
+            <button
+              className="action-hero-card glass-panel"
+              onClick={handleOpenFriendLobby}
+            >
+              <div className="action-icon-wrap blue">🤝</div>
+              <div className="action-text">
+                <div className="action-title">Do‘st bilan o‘ynash</div>
+                <div className="action-desc">
+                  Telegram havola yaratish yoki xona kodi bilan ulanish
+                </div>
+              </div>
+              <span className="action-chevron">›</span>
+            </button>
+
+            <button
+              className="action-hero-card glass-panel"
+              onClick={() => setScreen('history')}
+            >
+              <div className="action-icon-wrap teal">📊</div>
+              <div className="action-text">
+                <div className="action-title">O‘yinlar tarixi & Tahlil</div>
+                <div className="action-desc">
+                  Avvalgi partiyalar ({savedGames.length}) va Game Review
+                </div>
+              </div>
+              <span className="action-chevron">›</span>
+            </button>
+          </div>
+
+          <button
+            className="btn-primary big-green"
+            onClick={() => {
+              setGameMode('bot');
+              setPlayerBotColor('w');
+              resetGame(selectedTimePreset, 'play');
+            }}
+          >
+            ⚡ Tezkor o‘yin ({currentBotMeta.name} • {selectedTimePreset.label})
+          </button>
+
+          {savedGames.length > 0 && (
+            <div className="card glass-panel">
+              <div className="section-head">
+                <span className="card-title" style={{ margin: 0 }}>
+                  📜 SO‘NGGI O‘YINLAR
+                </span>
+                <button
+                  className="link-btn"
+                  onClick={() => setScreen('history')}
+                >
+                  Barchasi ›
+                </button>
+              </div>
+              <div className="history-list">
+                {savedGames.slice(0, 3).map((rec) => (
+                  <button
+                    key={rec.id}
+                    className="history-item"
+                    onClick={() => openSavedGameReview(rec, 'home')}
+                  >
+                    <div className={`outcome-dot ${rec.outcome}`}>
+                      {rec.outcome === 'win' ? 'W' : rec.outcome === 'loss' ? 'L' : 'D'}
+                    </div>
+                    <div className="history-info">
+                      <div className="history-opp">
+                        {rec.mode === 'bot' ? '🤖' : '🤝'} {rec.opponentName}
+                      </div>
+                      <div className="history-sub">
+                        {rec.reason} • {rec.movesCount} yurish • {rec.timeLabel}
+                      </div>
+                    </div>
+                    <span className="review-tag">Review ›</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ==================== 2. BOT SOZLAMALARI ==================== */}
+      {screen === 'bot_setup' && (
+        <div className="setup-screen">
+          <div className="card glass-panel">
+            <div className="card-title">🤖 BOT DARAJASINI TANLANG</div>
+            <div className="level-grid">
+              {DIFFICULTY_LABELS.map((lvl) => (
+                <button
+                  key={lvl.id}
+                  className={`level-pill ${botLevel === lvl.id ? 'active' : ''}`}
+                  onClick={() => setBotLevel(lvl.id)}
+                >
+                  <span className="lvl-emoji">{lvl.avatar}</span>
+                  <span>{lvl.name}</span>
+                  <small>{lvl.elo}</small>
+                </button>
+              ))}
+            </div>
+            <div className="bot-tagline">{currentBotMeta.tagline}</div>
+
+            <div className="color-pick-row">
+              <span>Sizning rangingiz:</span>
+              <div className="color-icon-btns">
+                <button
+                  className={colorChoice === 'w' ? 'active' : ''}
+                  onClick={() => setColorChoice('w')}
+                >
+                  ♔ Oq
+                </button>
+                <button
+                  className={colorChoice === 'random' ? 'active' : ''}
+                  onClick={() => setColorChoice('random')}
+                >
+                  ❓ Tasodifiy
+                </button>
+                <button
+                  className={colorChoice === 'b' ? 'active' : ''}
+                  onClick={() => setColorChoice('b')}
+                >
+                  ♚ Qora
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {renderTimeSelector()}
+
+          <button className="btn-primary big-green" onClick={handleStartBotMatch}>
+            ▶ O‘yinni boshlash
           </button>
         </div>
-      ) : screen === 'play' ? (
+      )}
+
+      {/* ==================== 3. DO'ST BILAN O'YNASH (XONA) ==================== */}
+      {screen === 'friend_setup' && (
+        <div className="setup-screen">
+          <div className="card glass-panel">
+            <div className="card-title">🤝 YANGI XONA YARATISH</div>
+            <div className="room-code-box">
+              <div>
+                <small className="room-code-label">Xona kodi</small>
+                <div className="room-code-val">{roomId}</div>
+              </div>
+              <span className={`room-status-pill ${opponentJoined ? 'online' : ''}`}>
+                {opponentJoined ? '✅ Raqib ulandi' : '⏳ Kutilmoqda'}
+              </span>
+            </div>
+
+            <button className="btn-invite" onClick={handleInviteFriend}>
+              {copiedNotice
+                ? '✅ Havola nusxalandi!'
+                : '🔗 Do‘stga Telegram havola yuborish'}
+            </button>
+
+            <button
+              className="btn-primary big-green"
+              style={{ marginTop: 8 }}
+              onClick={() => setScreen('play')}
+            >
+              ♟ Xonaga kirish (Taxtani ochish)
+            </button>
+          </div>
+
+          <div className="card glass-panel">
+            <div className="card-title">🔑 KOD ORQALI QO‘SHILISH</div>
+            <div className="join-row">
+              <input
+                type="text"
+                className="glass-input"
+                placeholder="Do‘stingiz yuborgan kod..."
+                value={joinCodeInput}
+                onChange={(e) => setJoinCodeInput(e.target.value)}
+              />
+              <button className="btn-join-code" onClick={handleJoinByCode}>
+                Kirish
+              </button>
+            </div>
+          </div>
+
+          {renderTimeSelector()}
+        </div>
+      )}
+
+      {/* ==================== 4. O'YINLAR TARIXI ==================== */}
+      {screen === 'history' && (
+        <div className="setup-screen">
+          <div className="card glass-panel">
+            <div className="section-head">
+              <span className="card-title" style={{ margin: 0 }}>
+                📜 O‘YINLAR TARIXI ({savedGames.length})
+              </span>
+              {savedGames.length > 0 && (
+                <button
+                  className="link-btn danger"
+                  onClick={() => {
+                    setSavedGames(clearGameHistory());
+                    showToast('Tarix tozalandi');
+                  }}
+                >
+                  Tozalash
+                </button>
+              )}
+            </div>
+
+            {savedGames.length === 0 ? (
+              <div className="empty-history">
+                <div className="empty-icon">♟</div>
+                <p>Hali yakunlangan o‘yinlar yo‘q.</p>
+                <button
+                  className="btn-primary"
+                  onClick={() => setScreen('bot_setup')}
+                >
+                  🤖 Birinchi o‘yinni boshlash
+                </button>
+              </div>
+            ) : (
+              <div className="history-list">
+                {savedGames.map((rec) => (
+                  <div key={rec.id} className="history-row-wrap">
+                    <button
+                      className="history-item"
+                      onClick={() => openSavedGameReview(rec, 'history')}
+                    >
+                      <div className={`outcome-dot ${rec.outcome}`}>
+                        {rec.outcome === 'win'
+                          ? 'W'
+                          : rec.outcome === 'loss'
+                          ? 'L'
+                          : 'D'}
+                      </div>
+                      <div className="history-info">
+                        <div className="history-opp">
+                          <span>
+                            {rec.mode === 'bot' ? '🤖' : '🤝'} {rec.opponentName}
+                          </span>
+                          <span className="history-date">
+                            {formatShortDate(rec.dateIso)}
+                          </span>
+                        </div>
+                        <div className="history-sub">
+                          {rec.reason} • {rec.movesCount} yurish • {rec.timeLabel}
+                        </div>
+                      </div>
+                      <span className="review-tag">Review ›</span>
+                    </button>
+                    <button
+                      className="history-del-btn"
+                      onClick={() => setSavedGames(deleteGameFromHistory(rec.id))}
+                      title="O‘chirish"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== 5. O'YIN EKRANI (PLAY) ==================== */}
+      {screen === 'play' && (
         <div className="play-container">
           <EvalBar
             evalWhiteCp={displayedEvalCp}
@@ -1234,7 +1653,6 @@ export default function App() {
             </div>
           )}
 
-          {/* Raqib paneli */}
           <div className="player-bar">
             <div className="player-bar-left">
               <div className="mini-avatar">
@@ -1254,9 +1672,11 @@ export default function App() {
             )}
           </div>
 
-          {/* Shaxmat taxtasi */}
           <BoardOverlayContext.Provider value={overlayState}>
-            <div className="board-glass-frame" style={{ width: boardSize + 8, height: boardSize + 8 }}>
+            <div
+              className="board-glass-frame"
+              style={{ width: boardSize + 8, height: boardSize + 8 }}
+            >
               <Chessboard
                 boardWidth={boardSize}
                 position={displayedFen}
@@ -1273,7 +1693,6 @@ export default function App() {
             </div>
           </BoardOverlayContext.Provider>
 
-          {/* O'zingizning panelingiz */}
           <div className="player-bar">
             <div className="player-bar-left">
               <div className="mini-avatar self">♔</div>
@@ -1299,7 +1718,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Bosiladigan yurishlar lentasi (oldingi yurishga qaytib ko'rish) */}
           {liveBadges.length > 0 && (
             <div className="move-strip-wrap glass-panel">
               <button
@@ -1349,15 +1767,14 @@ export default function App() {
             </button>
           )}
 
-          {/* Pastki boshqaruv paneli: Odam bilan o'ynaganda Undo va Hint ko'rinmaydi! */}
           <div
             className={`bottom-dock glass-panel ${
               gameMode === 'friend' ? 'cols-2' : 'cols-4'
             }`}
           >
-            <button className="dock-btn" onClick={() => setShowSetup(true)}>
-              <span>☰</span>
-              <small>Yangi</small>
+            <button className="dock-btn" onClick={() => setScreen('home')}>
+              <span>🏠</span>
+              <small>Menyu</small>
             </button>
             <button
               className="dock-btn"
@@ -1396,48 +1813,77 @@ export default function App() {
           {gameResult && (
             <button
               className="btn-primary big-green"
-              onClick={() => setScreen('review')}
+              onClick={openCurrentGameReview}
             >
               🔍 Game Review (To‘liq tahlil)
             </button>
           )}
         </div>
-      ) : (
+      )}
+
+      {/* ==================== 6. GAME REVIEW ==================== */}
+      {screen === 'review' && (
         <GameReview
-          pgn={game.pgn()}
-          whiteName={
-            gameMode === 'bot'
-              ? playerBotColor === 'w'
-                ? tgUserName
-                : currentBotMeta.name
-              : myColor === 'w'
-              ? tgUserName
-              : opponentName
+          pgn={reviewContext?.pgn || game.pgn()}
+          whiteName={reviewContext?.whiteName || tgUserName}
+          blackName={reviewContext?.blackName || currentBotMeta.name}
+          onShareToChat={
+            reviewContext?.returnTo === 'play' && gameMode === 'friend'
+              ? (data) => {
+                  sendGameOver({
+                    winner: reviewContext?.winnerTitle || 'Yakuni',
+                    ...data,
+                  });
+                  showToast('Natija Telegram chatga yuborildi!');
+                }
+              : undefined
           }
-          blackName={
-            gameMode === 'bot'
-              ? playerBotColor === 'b'
-                ? tgUserName
-                : currentBotMeta.name
-              : myColor === 'b'
-              ? tgUserName
-              : opponentName
-          }
-          onShareToChat={(data) => {
-            sendGameOver({
-              winner: gameResult?.title || 'Yakuni',
-              ...data,
-            });
-            showToast('Natija Telegram chatga yuborildi!');
-          }}
           onRematch={() => {
-            resetGame();
-            if (gameMode === 'friend') sendRematch();
+            if (reviewContext?.returnTo === 'play') {
+              resetGame();
+              if (gameMode === 'friend') sendRematch();
+            } else {
+              setScreen('bot_setup');
+            }
           }}
         />
       )}
 
-      {/* TASLIM BO'LISH / DURANG TANLASH OYNASI */}
+      {/* PASTKI NAVIGATSIYA PANELI */}
+      {isLobbyScreen && (
+        <nav className="lobby-nav glass-panel">
+          <button
+            className={`lobby-nav-btn ${screen === 'home' ? 'active' : ''}`}
+            onClick={() => setScreen('home')}
+          >
+            <span>🏠</span>
+            <small>Bosh sahifa</small>
+          </button>
+          <button
+            className={`lobby-nav-btn ${screen === 'bot_setup' ? 'active' : ''}`}
+            onClick={() => setScreen('bot_setup')}
+          >
+            <span>🤖</span>
+            <small>Bot</small>
+          </button>
+          <button
+            className={`lobby-nav-btn ${screen === 'friend_setup' ? 'active' : ''}`}
+            onClick={handleOpenFriendLobby}
+          >
+            <span>🤝</span>
+            <small>Do‘st</small>
+          </button>
+          <button
+            className={`lobby-nav-btn ${screen === 'history' ? 'active' : ''}`}
+            onClick={() => setScreen('history')}
+          >
+            <span>📜</span>
+            <small>Tarix</small>
+          </button>
+        </nav>
+      )}
+
+      {/* TASLIM / DURANG MODALI */}
       {showResignDrawModal && !gameResult && (
         <div
           className="modal-backdrop"
@@ -1467,7 +1913,7 @@ export default function App() {
         </div>
       )}
 
-      {/* O'YIN TUGASHI NATIJA OYNASI */}
+      {/* O'YIN TUGASHI NATIJA MODALI */}
       {showResultModal && gameResult && (
         <div className="modal-backdrop" onClick={() => setShowResultModal(false)}>
           <div
@@ -1484,7 +1930,7 @@ export default function App() {
               className="btn-primary big-green"
               onClick={() => {
                 setShowResultModal(false);
-                setScreen('review');
+                openCurrentGameReview();
               }}
             >
               🔍 O‘yinni tahlil qilish (Game Review)

@@ -1,7 +1,6 @@
 import asyncio
 import json
 import os
-import uuid
 from typing import Dict
 from urllib.parse import quote
 from aiohttp import web, WSMsgType
@@ -27,42 +26,54 @@ ROOMS: Dict[str, dict] = {}
 async def cmd_start(message: types.Message):
     args = message.text.split(maxsplit=1)
     raw_arg = args[1].strip() if len(args) > 1 else ""
-    room_id = raw_arg.replace("room_", "") if raw_arg else uuid.uuid4().hex[:8]
+    room_id = raw_arg.replace("room_", "").strip() if raw_arg else ""
 
-    game_url = f"{WEBAPP_URL}/?room={room_id}"
-    invite_link = f"https://t.me/{BOT_USERNAME}?start={room_id}" if BOT_USERNAME else game_url
-    share_text = "♟ Shaxmat o‘ynaymizmi? Xonaga qo‘shilish uchun havolani bosing:"
-    share_url = f"https://t.me/share/url?url={quote(invite_link)}&text={quote(share_text)}"
+    if room_id:
+        game_url = f"{WEBAPP_URL}/?room={room_id}"
+        invite_link = f"https://t.me/{BOT_USERNAME}?start={room_id}" if BOT_USERNAME else game_url
+        share_text = "♟ Shaxmat o‘ynaymizmi? Xonaga qo‘shilish uchun havolani bosing:"
+        share_url = f"https://t.me/share/url?url={quote(invite_link)}&text={quote(share_text)}"
 
-    is_joining = bool(raw_arg)
-    btn_text = "♟ O‘yinga qo‘shilish (Web App)" if is_joining else "♟ O‘yinni boshlash (Web App)"
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="♟ Xonaga qo‘shilish (Web App)",
+                    web_app=WebAppInfo(url=game_url),
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="🤝 Boshqa do‘stga yuborish",
+                    url=share_url,
+                )
+            ],
+        ])
 
+        await message.answer(
+            f"🤝 <b>Siz shaxmat xonasiga taklif qilindingiz!</b>\n"
+            f"🔑 Xona kodi: <code>{room_id}</code>\n\n"
+            f"O‘yinga darhol kirish uchun pastdagi tugmani bosing:",
+            reply_markup=kb,
+            parse_mode="HTML",
+        )
+        return
+
+    # Oddiy /start -> Bosh sahifa (Home Lobby) ochiladi, bo'sh xonaga kirmaydi
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [
             InlineKeyboardButton(
-                text=btn_text,
-                web_app=WebAppInfo(url=game_url),
+                text="♟ Shaxmatni ochish (Web App)",
+                web_app=WebAppInfo(url=WEBAPP_URL),
             )
-        ],
-        [
-            InlineKeyboardButton(
-                text="🤝 Do‘stga havola yuborish",
-                url=share_url,
-            )
-        ],
+        ]
     ])
 
-    status_line = (
-        "🤝 <b>Siz xonaga taklif qilindingiz!</b>\n"
-        if is_joining
-        else "♟ <b>Yangi shaxmat xonasi tayyor!</b>\n"
-    )
-
     await message.answer(
-        f"{status_line}"
-        f"🔑 Xona kodi: <code>{room_id}</code>\n"
-        f"🔗 Taklif havolasi: <code>{invite_link}</code>\n\n"
-        f"O‘yinga kirish uchun pastdagi tugmani bosing:",
+        "♟ <b>Chess Bot — Shaxmat Mini App</b>\n\n"
+        "• 🤖 Bot bilan 4 xil darajada o‘ynang\n"
+        "• 🤝 Do‘stingizni havola yoki xona kodi bilan taklif qiling\n"
+        "• 📊 Har bir partiyani Chess.com uslubida tahlil qiling (Game Review)\n\n"
+        "Boshlash uchun pastdagi tugmani bosing:",
         reply_markup=kb,
         parse_mode="HTML",
     )
@@ -89,7 +100,6 @@ async def chess_ws_handler(request: web.Request):
 
     room = ROOMS.setdefault(room_id, {"players": [], "moves": []})
 
-    # Agar bir xil tg_id qayta ulansa, eski yopilgan/uzilgan ulanishni tozalaymiz
     if tg_id:
         for existing in list(room["players"]):
             if existing["tg_id"] == tg_id and existing["ws"] is not ws:
