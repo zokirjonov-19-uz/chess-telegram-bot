@@ -27,7 +27,6 @@ BOT_USERNAME = ""
 ROOMS: Dict[str, dict] = {}
 
 
-# --- SQLITE PUZZLES BAZASI ---
 def init_puzzles_db() -> int:
     conn = sqlite3.connect(PUZZLES_DB_PATH)
     try:
@@ -62,44 +61,73 @@ def init_puzzles_db() -> int:
         conn.close()
 
 
-def query_puzzles(min_elo: int, max_elo: int, limit: int, exclude_ids: List[str]) -> tuple:
+def query_puzzles(
+    min_elo: int,
+    max_elo: int,
+    limit: int,
+    exclude_ids: List[str],
+    theme_tags: List[str],
+) -> tuple:
     conn = sqlite3.connect(PUZZLES_DB_PATH)
     conn.row_factory = sqlite3.Row
     try:
         total_in_db = conn.execute("SELECT COUNT(*) FROM puzzles").fetchone()[0]
         exclude_clean = [eid.strip() for eid in exclude_ids if eid.strip()][:200]
+        tags_clean = [t.strip() for t in theme_tags if t.strip()][:20]
 
-        def run_fetch(use_exclude: bool):
-            params: list = [min_elo, max_elo]
-            sql = "SELECT id, fen, moves, rating, themes, title FROM puzzles WHERE rating BETWEEN ? AND ?"
+        def run_fetch(use_elo: bool, use_exclude: bool, use_theme: bool):
+            clauses = []
+            params: list = []
+
+            if use_elo:
+                clauses.append("rating BETWEEN ? AND ?")
+                params.extend([min_elo, max_elo])
+
+            if use_theme and tags_clean:
+                or_parts = ["(' ' || themes || ' ') LIKE ?" for _ in tags_clean]
+                clauses.append("(" + " OR ".join(or_parts) + ")")
+                params.extend([f"% {tag} %" for tag in tags_clean])
+
             if use_exclude and exclude_clean:
                 placeholders = ",".join("?" for _ in exclude_clean)
-                sql += f" AND id NOT IN ({placeholders})"
+                clauses.append(f"id NOT IN ({placeholders})")
                 params.extend(exclude_clean)
-            sql += " ORDER BY RANDOM() LIMIT ?"
+
+            where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+            if use_elo:
+                order_sql = "ORDER BY RANDOM()"
+            else:
+                mid = (min_elo + max_elo) // 2
+                order_sql = "ORDER BY ABS(rating - ?) ASC, RANDOM()"
+                params.append(mid)
+
+            sql = f"SELECT id, fen, moves, rating, themes, title FROM puzzles {where_sql} {order_sql} LIMIT ?"
             params.append(limit)
             return [dict(r) for r in conn.execute(sql, params).fetchall()]
 
-        rows = run_fetch(True)
+        # 1. Aniq ELO + Mavzu + Yechilmaganlar
+        rows = run_fetch(use_elo=True, use_exclude=True, use_theme=True)
+
+        # 2. Yechilganlarni ham qo'shib (Aniq ELO + Mavzu)
         if not rows and exclude_clean:
-            rows = run_fetch(False)
+            rows = run_fetch(use_elo=True, use_exclude=False, use_theme=True)
+
+        # 3. Agar bu ELO oralig'ida shu mavzu kam bo'lsa, eng yaqin ELO dagi shu mavzu masalalari
+        if not rows and tags_clean:
+            rows = run_fetch(use_elo=False, use_exclude=True, use_theme=True)
+        if not rows and tags_clean:
+            rows = run_fetch(use_elo=False, use_exclude=False, use_theme=True)
+
+        # 4. Zaxira: ELO bo'yicha eng yaqin masalalar
         if not rows:
-            # Agar aniq oralig'ida topilmasa, eng yaqin masalalarni qaytaramiz
-            mid = (min_elo + max_elo) // 2
-            rows = [
-                dict(r)
-                for r in conn.execute(
-                    "SELECT id, fen, moves, rating, themes, title FROM puzzles ORDER BY ABS(rating - ?) ASC LIMIT ?",
-                    (mid, limit),
-                ).fetchall()
-            ]
+            rows = run_fetch(use_elo=False, use_exclude=False, use_theme=False)
+
         return rows, total_in_db
     finally:
         conn.close()
 
 
 def query_rush_puzzles(limit: int = 30) -> tuple:
-    """Puzzle Rush uchun osondan qiyinga qarab o'sib boruvchi masalalar zanjiri."""
     conn = sqlite3.connect(PUZZLES_DB_PATH)
     conn.row_factory = sqlite3.Row
     try:
@@ -139,7 +167,33 @@ def query_puzzles_stats() -> dict:
             "1500": conn.execute("SELECT COUNT(*) FROM puzzles WHERE rating BETWEEN 1500 AND 1999").fetchone()[0],
             "2000": conn.execute("SELECT COUNT(*) FROM puzzles WHERE rating >= 2000").fetchone()[0],
         }
-        return {"total": total, "tiers": tiers, "source": "sqlite"}
+        themes = {
+            "mate": conn.execute(
+                "SELECT COUNT(*) FROM puzzles WHERE themes LIKE '%mate%' OR themes LIKE '%Mate%'"
+            ).fetchone()[0],
+            "fork": conn.execute(
+                "SELECT COUNT(*) FROM puzzles WHERE (' ' || themes || ' ') LIKE '% fork %'"
+            ).fetchone()[0],
+            "pin": conn.execute(
+                "SELECT COUNT(*) FROM puzzles WHERE (' ' || themes || ' ') LIKE '% pin %'"
+            ).fetchone()[0],
+            "skewer": conn.execute(
+                "SELECT COUNT(*) FROM puzzles WHERE (' ' || themes || ' ') LIKE '% skewer %'"
+            ).fetchone()[0],
+            "sacrifice": conn.execute(
+                "SELECT COUNT(*) FROM puzzles WHERE (' ' || themes || ' ') LIKE '% sacrifice %'"
+            ).fetchone()[0],
+            "backRank": conn.execute(
+                "SELECT COUNT(*) FROM puzzles WHERE (' ' || themes || ' ') LIKE '% backRankMate %'"
+            ).fetchone()[0],
+            "discovered": conn.execute(
+                "SELECT COUNT(*) FROM puzzles WHERE (' ' || themes || ' ') LIKE '% discoveredAttack %'"
+            ).fetchone()[0],
+            "endgame": conn.execute(
+                "SELECT COUNT(*) FROM puzzles WHERE (' ' || themes || ' ') LIKE '% endgame %'"
+            ).fetchone()[0],
+        }
+        return {"total": total, "tiers": tiers, "themes": themes, "source": "sqlite"}
     finally:
         conn.close()
 
@@ -192,7 +246,7 @@ async def cmd_start(message: types.Message):
     await message.answer(
         "♟ <b>Chess Bot — Shaxmat Mini App</b>\n\n"
         "• 🤖 Bot bilan 4 xil darajada o‘ynang\n"
-        "• 🧩 200–2000+ ELO masalalar va 🔥 Puzzle Rush\n"
+        "• 🧩 200–2000+ ELO va mavzular bo‘yicha masalalar + 🔥 Puzzle Rush\n"
         "• 🤝 Do‘stingizni havola yoki xona kodi bilan taklif qiling\n"
         "• 📊 Har bir partiyani Chess.com uslubida tahlil qiling\n\n"
         "Boshlash uchun pastdagi tugmani bosing:",
@@ -222,7 +276,10 @@ async def puzzles_handler(request: web.Request):
 
     exclude_raw = request.query.get("exclude", "")
     exclude_ids = exclude_raw.split(",") if exclude_raw else []
-    puzzles, total_in_db = query_puzzles(min_elo, max_elo, limit, exclude_ids)
+    themes_raw = request.query.get("themes", "")
+    theme_tags = themes_raw.split(",") if themes_raw else []
+
+    puzzles, total_in_db = query_puzzles(min_elo, max_elo, limit, exclude_ids, theme_tags)
     return web.json_response({
         "puzzles": puzzles,
         "totalInDb": total_in_db,

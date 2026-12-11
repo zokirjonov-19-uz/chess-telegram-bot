@@ -12,7 +12,9 @@ import { Chessboard } from 'react-chessboard';
 import {
   ELO_TIERS,
   EloTier,
+  PUZZLE_THEMES,
   PuzzleItem,
+  PuzzleThemeFilter,
   getFallbackPuzzles,
   getFallbackRushPuzzles,
 } from '../data/fallbackPuzzles';
@@ -25,6 +27,17 @@ import {
 
 type PuzzlePlayMode = 'lobby' | 'rated' | 'tier' | 'rush';
 type RushVariant = '3min' | '5min' | 'survival';
+
+const ALL_ELO_TIER: EloTier = {
+  id: 'all_elo',
+  label: '200–2600',
+  name: 'Barcha ELO',
+  desc: 'Barcha darajalar bo‘yicha',
+  minElo: 200,
+  maxElo: 3000,
+  color: '#38bdf8',
+  icon: '🌐',
+};
 
 interface PuzzleOverlayState {
   statusSquare?: Square;
@@ -80,20 +93,23 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
   const [profile, setProfile] = useState<PuzzleProfile>(() => loadPuzzleProfile());
   const [mode, setMode] = useState<PuzzlePlayMode>('lobby');
   const [selectedTier, setSelectedTier] = useState<EloTier>(ELO_TIERS[1]);
+  const [selectedTheme, setSelectedTheme] = useState<PuzzleThemeFilter>(PUZZLE_THEMES[0]);
   const [rushVariant, setRushVariant] = useState<RushVariant>('3min');
 
-  // SQLite DB info
-  const [dbStats, setDbStats] = useState<{ total: number; source: string }>({
+  const [dbStats, setDbStats] = useState<{
+    total: number;
+    source: string;
+    themes: Record<string, number>;
+  }>({
     total: 45,
     source: 'fallback',
+    themes: {},
   });
 
-  // Active puzzle queue & index
   const [queue, setQueue] = useState<PuzzleItem[]>([]);
   const [queueIdx, setQueueIdx] = useState<number>(0);
   const [loadingQueue, setLoadingQueue] = useState<boolean>(false);
 
-  // Active puzzle board state
   const [chess, setChess] = useState<Chess>(() => new Chess());
   const [playerColor, setPlayerColor] = useState<'w' | 'b'>('w');
   const [moveIndex, setMoveIndex] = useState<number>(0);
@@ -104,14 +120,12 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
   const [feedbackMsg, setFeedbackMsg] = useState<string>('');
   const [overlay, setOverlay] = useState<PuzzleOverlayState>({});
 
-  // Click-to-move & 2-step Hint
   const [selectedSq, setSelectedSq] = useState<Square | null>(null);
   const [legalTargets, setLegalTargets] = useState<{ to: Square; isCapture: boolean }[]>([]);
   const [hintStep, setHintStep] = useState<0 | 1 | 2>(0);
   const [hintSquare, setHintSquare] = useState<Square | null>(null);
   const [hintArrow, setHintArrow] = useState<[Square, Square, string][]>([]);
 
-  // Puzzle Rush state
   const [rushScore, setRushScore] = useState<number>(0);
   const [rushStrikes, setRushStrikes] = useState<number>(0);
   const [rushTimeLeft, setRushTimeLeft] = useState<number>(180);
@@ -138,7 +152,11 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data && typeof data.total === 'number' && data.total > 0) {
-          setDbStats({ total: data.total, source: data.source || 'sqlite' });
+          setDbStats({
+            total: data.total,
+            source: data.source || 'sqlite',
+            themes: data.themes || {},
+          });
         }
       })
       .catch(() => {});
@@ -162,7 +180,6 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     [currentPuzzle]
   );
 
-  // Load a specific puzzle into the board and animate opponent's setup move (moves[0])
   const loadPuzzleIntoBoard = useCallback(
     (item: PuzzleItem) => {
       clearScheduled();
@@ -213,31 +230,11 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     [clearScheduled, schedule]
   );
 
-  // Trigger loading whenever queue or queueIdx changes in play mode
   useEffect(() => {
     if (mode !== 'lobby' && queue[queueIdx] && !rushEnded) {
       loadPuzzleIntoBoard(queue[queueIdx]);
     }
   }, [mode, queue, queueIdx, rushEnded, loadPuzzleIntoBoard]);
-
-  // Puzzle Rush countdown clock
-  useEffect(() => {
-    if (mode !== 'rush' || rushEnded || rushVariant === 'survival') return;
-    if (rushTimeLeft <= 0) {
-      finishRushRun(rushScore);
-      return;
-    }
-    const id = window.setInterval(() => {
-      setRushTimeLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [mode, rushEnded, rushVariant, rushTimeLeft, rushScore]);
 
   const finishRushRun = useCallback(
     (finalScore: number) => {
@@ -263,19 +260,46 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     [clearScheduled, rushVariant, updateProfile]
   );
 
-  // Fetch puzzles from SQLite backend with seamless fallback to local verified JSON
+  useEffect(() => {
+    if (mode !== 'rush' || rushEnded || rushVariant === 'survival') return;
+    if (rushTimeLeft <= 0) {
+      finishRushRun(rushScore);
+      return;
+    }
+    const id = window.setInterval(() => {
+      setRushTimeLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(id);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [mode, rushEnded, rushVariant, rushTimeLeft, rushScore, finishRushRun]);
+
   const fetchPuzzleBatch = useCallback(
-    async (minElo: number, maxElo: number, excludeIds: string[]): Promise<PuzzleItem[]> => {
+    async (
+      minElo: number,
+      maxElo: number,
+      excludeIds: string[],
+      themeTags: string[] = []
+    ): Promise<PuzzleItem[]> => {
       try {
         const excludeParam = encodeURIComponent(excludeIds.slice(-80).join(','));
+        const themesParam = encodeURIComponent(themeTags.join(','));
         const res = await fetch(
-          `/api/puzzles?min_elo=${minElo}&max_elo=${maxElo}&limit=15&exclude=${excludeParam}`
+          `/api/puzzles?min_elo=${minElo}&max_elo=${maxElo}&limit=15&exclude=${excludeParam}&themes=${themesParam}`
         );
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data.puzzles) && data.puzzles.length > 0) {
             if (typeof data.totalInDb === 'number') {
-              setDbStats({ total: data.totalInDb, source: 'sqlite' });
+              setDbStats((prev) => ({
+                ...prev,
+                total: data.totalInDb,
+                source: 'sqlite',
+              }));
             }
             return data.puzzles;
           }
@@ -283,7 +307,7 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
       } catch {
         // Fallback below
       }
-      return getFallbackPuzzles(minElo, maxElo, excludeIds);
+      return getFallbackPuzzles(minElo, maxElo, excludeIds, themeTags);
     },
     []
   );
@@ -293,7 +317,7 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     setRushEnded(false);
     const minElo = Math.max(200, profile.elo - 160);
     const maxElo = Math.min(3000, profile.elo + 160);
-    const batch = await fetchPuzzleBatch(minElo, maxElo, profile.solvedIds);
+    const batch = await fetchPuzzleBatch(minElo, maxElo, profile.solvedIds, []);
     setQueue(batch);
     setQueueIdx(0);
     setMode('rated');
@@ -304,7 +328,12 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     setLoadingQueue(true);
     setRushEnded(false);
     setSelectedTier(tier);
-    const batch = await fetchPuzzleBatch(tier.minElo, tier.maxElo, profile.solvedIds);
+    const batch = await fetchPuzzleBatch(
+      tier.minElo,
+      tier.maxElo,
+      profile.solvedIds,
+      selectedTheme.tags
+    );
     setQueue(batch);
     setQueueIdx(0);
     setMode('tier');
@@ -347,24 +376,24 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
       setQueueIdx((i) => i + 1);
       return;
     }
-    // Queue tugadi -> yangi batch yuklaymiz
     setLoadingQueue(true);
     if (mode === 'rated') {
       const minElo = Math.max(200, profile.elo - 160);
       const maxElo = Math.min(3000, profile.elo + 160);
-      const batch = await fetchPuzzleBatch(minElo, maxElo, profile.solvedIds);
+      const batch = await fetchPuzzleBatch(minElo, maxElo, profile.solvedIds, []);
       setQueue(batch);
       setQueueIdx(0);
     } else if (mode === 'tier') {
       const batch = await fetchPuzzleBatch(
         selectedTier.minElo,
         selectedTier.maxElo,
-        profile.solvedIds
+        profile.solvedIds,
+        selectedTheme.tags
       );
       setQueue(batch);
       setQueueIdx(0);
     } else if (mode === 'rush') {
-      const batch = await fetchPuzzleBatch(1800, 3000, []);
+      const batch = await fetchPuzzleBatch(1800, 3000, [], []);
       setQueue(batch);
       setQueueIdx(0);
     }
@@ -439,9 +468,6 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     if (!expectedUci) return false;
 
     const expectedPromo = expectedUci.length === 5 ? expectedUci[4] : 'q';
-    const candidate = new Chess();
-    candidate.loadPgn(chess.pgn());
-    // Note: chess.js loadPgn resets custom FEN if SetUp header missing; safer to construct from FEN!
     const testBoard = new Chess(chess.fen());
 
     let moveObj;
@@ -456,7 +482,6 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     const isExactMatch =
       playedUci === expectedUci ||
       (expectedUci.length === 4 && from + to === expectedUci);
-    // Agar o'yinchi boshqa yurish bilan darhol mat qilsa ham to'g'ri deb qabul qilamiz!
     const isAltMate = testBoard.isCheckmate();
 
     if (isExactMatch || isAltMate) {
@@ -494,7 +519,6 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
       return true;
     }
 
-    // NOTO'G'RI YURISH
     setOverlay({ statusSquare: to, statusKind: 'wrong' });
     setSelectedSq(null);
     setLegalTargets([]);
@@ -512,7 +536,6 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
       return false;
     }
 
-    // Rated rejimda birinchi xatoda ELO ayiriladi
     if (!madeMistakeOnCurrent) {
       setMadeMistakeOnCurrent(true);
       if (mode === 'rated') {
@@ -653,6 +676,11 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
 
   // ==================== 1. PUZZLES LOBBY ====================
   if (mode === 'lobby') {
+    const activeThemeCount =
+      selectedTheme.id === 'all'
+        ? dbStats.total
+        : dbStats.themes[selectedTheme.id] ?? 0;
+
     return (
       <div className="setup-screen">
         {/* Puzzle ELO & Streak Hero */}
@@ -731,9 +759,64 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
           </div>
         </div>
 
+        {/* Mavzu (Taktika) filtri */}
+        <div className="card glass-panel">
+          <div className="section-head" style={{ marginBottom: 8 }}>
+            <span className="card-title" style={{ margin: 0 }}>
+              📚 MAVZU BO‘YICHA FILTR
+            </span>
+            {selectedTheme.id !== 'all' && (
+              <span className="theme-count-pill">
+                {activeThemeCount > 0 ? `${activeThemeCount} ta` : 'Mavjud'}
+              </span>
+            )}
+          </div>
+
+          <div className="theme-chips-grid">
+            {PUZZLE_THEMES.map((th) => {
+              const isSelected = selectedTheme.id === th.id;
+              return (
+                <button
+                  key={th.id}
+                  className={`theme-chip-btn ${isSelected ? 'active' : ''}`}
+                  onClick={() => setSelectedTheme(th)}
+                >
+                  <span>{th.icon}</span>
+                  <span>{th.name}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="theme-active-desc">
+            {selectedTheme.icon} <strong>{selectedTheme.name}:</strong> {selectedTheme.desc}
+          </div>
+
+          {selectedTheme.id !== 'all' && (
+            <button
+              className="btn-glass-accent"
+              style={{ marginTop: 8 }}
+              onClick={() => startTierMode(ALL_ELO_TIER)}
+              disabled={loadingQueue}
+            >
+              ▶ {selectedTheme.icon} {selectedTheme.name} — Barcha ELO darajalarda boshlash
+            </button>
+          )}
+        </div>
+
         {/* ELO Tier Selector (200, 600, 1000, 1500, 2000+) */}
         <div className="card glass-panel">
-          <div className="card-title">🎯 ELO DARAJASI BO‘YICHA MASHQ</div>
+          <div className="section-head" style={{ marginBottom: 8 }}>
+            <span className="card-title" style={{ margin: 0 }}>
+              🎯 ELO DARAJASI BO‘YICHA MASHQ
+            </span>
+            {selectedTheme.id !== 'all' && (
+              <span className="theme-filter-badge">
+                {selectedTheme.icon} {selectedTheme.name}
+              </span>
+            )}
+          </div>
+
           <div className="elo-tier-list">
             {ELO_TIERS.map((tier) => (
               <button
@@ -749,7 +832,10 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
                   {tier.icon} {tier.label}
                 </div>
                 <div className="elo-tier-info">
-                  <div className="elo-tier-name">{tier.name}</div>
+                  <div className="elo-tier-name">
+                    {tier.name}
+                    {selectedTheme.id !== 'all' ? ` • ${selectedTheme.name}` : ''}
+                  </div>
                   <div className="elo-tier-desc">{tier.desc}</div>
                 </div>
                 <span className="action-chevron">›</span>
@@ -794,6 +880,11 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
           </div>
         ) : (
           <div className="puzzle-meta-pills">
+            {mode === 'tier' && selectedTheme.id !== 'all' && (
+              <span className="puzzle-elo-chip theme">
+                {selectedTheme.icon} {selectedTheme.name}
+              </span>
+            )}
             <span className="puzzle-elo-chip">
               🎯 {currentPuzzle ? `${currentPuzzle.rating} ELO` : '...'}
             </span>

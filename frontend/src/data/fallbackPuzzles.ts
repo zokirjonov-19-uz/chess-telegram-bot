@@ -18,6 +18,92 @@ export interface EloTier {
   icon: string;
 }
 
+export interface PuzzleThemeFilter {
+  id: string;
+  name: string;
+  icon: string;
+  desc: string;
+  tags: string[];
+}
+
+export const PUZZLE_THEMES: PuzzleThemeFilter[] = [
+  {
+    id: 'all',
+    name: 'Barchasi',
+    icon: '🌟',
+    desc: 'Barcha turdagi aralash taktikalar',
+    tags: [],
+  },
+  {
+    id: 'mate',
+    name: 'Mat',
+    icon: '♚',
+    desc: '1–4 yurishda mat kombinatsiyalari',
+    tags: [
+      'mate',
+      'mateIn1',
+      'mateIn2',
+      'mateIn3',
+      'mateIn4',
+      'backRankMate',
+      'smotheredMate',
+      'arabianMate',
+      'anastasiaMate',
+      'bodenMate',
+      'epauletteMate',
+    ],
+  },
+  {
+    id: 'fork',
+    name: 'Vilka',
+    icon: '🍴',
+    desc: 'Bir yurishda ikki nishonga hujum',
+    tags: ['fork'],
+  },
+  {
+    id: 'pin',
+    name: 'Bog‘lash',
+    icon: '📌',
+    desc: 'Shoh yoki Farzinga bog‘langan figuralar',
+    tags: ['pin'],
+  },
+  {
+    id: 'skewer',
+    name: 'Shashka',
+    icon: '🗡',
+    desc: 'Chiziq bo‘ylab orqadagi figurani yutish',
+    tags: ['skewer'],
+  },
+  {
+    id: 'sacrifice',
+    name: 'Qurbonlik',
+    icon: '💎',
+    desc: 'Figura qurboni evaziga hal qiluvchi hujum',
+    tags: ['sacrifice'],
+  },
+  {
+    id: 'backRank',
+    name: 'Orqa qator',
+    icon: '🏰',
+    desc: '8- yoki 1-qatordagi zaif shohga zarba',
+    tags: ['backRankMate'],
+  },
+  {
+    id: 'discovered',
+    name: 'Ochiq zarba',
+    icon: '⚡',
+    desc: 'Figura siljib orqadagi hujumni ochishi',
+    tags: ['discoveredAttack'],
+  },
+  {
+    id: 'endgame',
+    name: 'Endshpil',
+    icon: '♟',
+    desc: 'O‘yin yakunidagi aniq hisob-kitob',
+    tags: ['endgame'],
+  },
+];
+
 export const ELO_TIERS: EloTier[] = [
   {
     id: '200',
@@ -443,15 +529,29 @@ function shuffle<T>(arr: T[]): T[] {
   return copy;
 }
 
+function matchesTheme(item: PuzzleItem, themeTags: string[]): boolean {
+  if (themeTags.length === 0) return true;
+  const itemTags = new Set(item.themes.split(/\s+/));
+  return themeTags.some((t) => itemTags.has(t));
+}
+
 export function getFallbackPuzzles(
   minElo: number,
   maxElo: number,
-  excludeIds: string[] = []
+  excludeIds: string[] = [],
+  themeTags: string[] = []
 ): PuzzleItem[] {
   const excludeSet = new Set(excludeIds);
   let pool = FALLBACK_PUZZLES.filter(
-    (p) => p.rating >= minElo && p.rating <= maxElo && !excludeSet.has(p.id)
+    (p) =>
+      p.rating >= minElo &&
+      p.rating <= maxElo &&
+      !excludeSet.has(p.id) &&
+      matchesTheme(p, themeTags)
   );
+  if (pool.length === 0 && themeTags.length > 0) {
+    pool = FALLBACK_PUZZLES.filter((p) => matchesTheme(p, themeTags));
+  }
   if (pool.length === 0) {
     pool = FALLBACK_PUZZLES.filter((p) => p.rating >= minElo && p.rating <= maxElo);
   }
