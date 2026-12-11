@@ -11,6 +11,8 @@ import { Chess, PieceSymbol, Square } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
 import { useChessSocket, IncomingMove } from './hooks/useChessSocket';
 import { GameReview } from './components/GameReview';
+import { PuzzlesView } from './components/PuzzlesView';
+import { loadPuzzleProfile, PuzzleProfile } from './utils/puzzleStorage';
 import { EvalBar } from './components/EvalBar';
 import { MoveBadge, BADGE_META } from './components/MoveBadge';
 import { StockfishEngine, BotDifficulty, PositionEval } from './engine/stockfishEngine';
@@ -31,7 +33,7 @@ import {
 
 const ADMIN_TG_ID = 7559431670;
 
-type AppScreen = 'home' | 'bot_setup' | 'friend_setup' | 'history' | 'play' | 'review';
+type AppScreen = 'home' | 'bot_setup' | 'friend_setup' | 'puzzles' | 'history' | 'play' | 'review';
 
 interface TimePreset {
   id: string;
@@ -185,6 +187,7 @@ export default function App() {
 
   // O'yinlar tarixi (localStorage)
   const [savedGames, setSavedGames] = useState<SavedGameRecord[]>(() => loadGameHistory());
+  const [puzzleProfile, setPuzzleProfile] = useState<PuzzleProfile>(() => loadPuzzleProfile());
   const [reviewContext, setReviewContext] = useState<ReviewContextState | null>(null);
   const savedSessionIdsRef = useRef<Set<number>>(new Set());
 
@@ -1197,6 +1200,7 @@ export default function App() {
     screen === 'home' ||
     screen === 'bot_setup' ||
     screen === 'friend_setup' ||
+    screen === 'puzzles' ||
     screen === 'history';
 
   const headerSub =
@@ -1206,6 +1210,8 @@ export default function App() {
       ? 'Bot darajasi va vaqtni tanlang'
       : screen === 'friend_setup'
       ? 'Xona yaratish yoki kod bilan qo‘shilish'
+      : screen === 'puzzles'
+      ? `Puzzles ELO: ${puzzleProfile.elo} • 🔥 ${puzzleProfile.streak}`
       : screen === 'history'
       ? `Jami saqlangan o‘yinlar: ${savedGames.length}`
       : screen === 'review'
@@ -1391,6 +1397,20 @@ export default function App() {
 
             <button
               className="action-hero-card glass-panel"
+              onClick={() => setScreen('puzzles')}
+            >
+              <div className="action-icon-wrap gold">🧩</div>
+              <div className="action-text">
+                <div className="action-title">Puzzles & Puzzle Rush</div>
+                <div className="action-desc">
+                  ELO: {puzzleProfile.elo} • 200–2000+ masalalar va 🔥 Rush
+                </div>
+              </div>
+              <span className="action-chevron">›</span>
+            </button>
+
+            <button
+              className="action-hero-card glass-panel"
               onClick={() => setScreen('history')}
             >
               <div className="action-icon-wrap teal">📊</div>
@@ -1556,6 +1576,23 @@ export default function App() {
 
           {renderTimeSelector()}
         </div>
+      )}
+
+      {/* ==================== 3.5 PUZZLES & PUZZLE RUSH ==================== */}
+      {screen === 'puzzles' && (
+        <PuzzlesView
+          onProfileChange={(p) => setPuzzleProfile(p)}
+          onAnalyzePgn={(pgn, title) => {
+            setReviewContext({
+              pgn,
+              whiteName: 'Oqlar',
+              blackName: 'Qoralar',
+              winnerTitle: title,
+              returnTo: 'puzzles',
+            });
+            setScreen('review');
+          }}
+        />
       )}
 
       {/* ==================== 4. O'YINLAR TARIXI ==================== */}
@@ -1849,15 +1886,15 @@ export default function App() {
         />
       )}
 
-      {/* PASTKI NAVIGATSIYA PANELI */}
+      {/* PASTKI NAVIGATSIYA PANELI (5 bo'lim) */}
       {isLobbyScreen && (
-        <nav className="lobby-nav glass-panel">
+        <nav className="lobby-nav lobby-nav-5 glass-panel">
           <button
             className={`lobby-nav-btn ${screen === 'home' ? 'active' : ''}`}
             onClick={() => setScreen('home')}
           >
             <span>🏠</span>
-            <small>Bosh sahifa</small>
+            <small>Bosh</small>
           </button>
           <button
             className={`lobby-nav-btn ${screen === 'bot_setup' ? 'active' : ''}`}
@@ -1865,6 +1902,13 @@ export default function App() {
           >
             <span>🤖</span>
             <small>Bot</small>
+          </button>
+          <button
+            className={`lobby-nav-btn ${screen === 'puzzles' ? 'active' : ''}`}
+            onClick={() => setScreen('puzzles')}
+          >
+            <span>🧩</span>
+            <small>Puzzles</small>
           </button>
           <button
             className={`lobby-nav-btn ${screen === 'friend_setup' ? 'active' : ''}`}

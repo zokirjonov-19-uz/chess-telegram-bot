@@ -1,7 +1,8 @@
 import asyncio
 import json
 import os
-from typing import Dict
+import sqlite3
+from typing import Dict, List
 from urllib.parse import quote
 from aiohttp import web, WSMsgType
 from aiogram import Bot, Dispatcher, types
@@ -15,11 +16,132 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "YOUR_BOT_TOKEN")
 WEBAPP_URL = os.getenv("WEBAPP_URL", "https://sizning-domeningiz.uz").rstrip("/")
 PORT = int(os.getenv("PORT", "8080"))
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PUZZLES_DB_PATH = os.path.join(BASE_DIR, "puzzles.db")
+SEED_PUZZLES_PATH = os.path.join(BASE_DIR, "seed_puzzles.json")
+
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
 BOT_USERNAME = ""
 ROOMS: Dict[str, dict] = {}
+
+
+# --- SQLITE PUZZLES BAZASI ---
+def init_puzzles_db() -> int:
+    conn = sqlite3.connect(PUZZLES_DB_PATH)
+    try:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS puzzles (
+                id TEXT PRIMARY KEY,
+                fen TEXT NOT NULL,
+                moves TEXT NOT NULL,
+                rating INTEGER NOT NULL,
+                themes TEXT NOT NULL,
+                title TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_puzzles_rating ON puzzles(rating)")
+        count = conn.execute("SELECT COUNT(*) FROM puzzles").fetchone()[0]
+        if count == 0 and os.path.exists(SEED_PUZZLES_PATH):
+            with open(SEED_PUZZLES_PATH, "r", encoding="utf-8") as f:
+                seed_items = json.load(f)
+            conn.executemany(
+                "INSERT OR IGNORE INTO puzzles (id, fen, moves, rating, themes, title) VALUES (?, ?, ?, ?, ?, ?)",
+                [
+                    (p["id"], p["fen"], p["moves"], int(p["rating"]), p["themes"], p["title"])
+                    for p in seed_items
+                ],
+            )
+            conn.commit()
+            count = conn.execute("SELECT COUNT(*) FROM puzzles").fetchone()[0]
+        return count
+    finally:
+        conn.close()
+
+
+def query_puzzles(min_elo: int, max_elo: int, limit: int, exclude_ids: List[str]) -> tuple:
+    conn = sqlite3.connect(PUZZLES_DB_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        total_in_db = conn.execute("SELECT COUNT(*) FROM puzzles").fetchone()[0]
+        exclude_clean = [eid.strip() for eid in exclude_ids if eid.strip()][:200]
+
+        def run_fetch(use_exclude: bool):
+            params: list = [min_elo, max_elo]
+            sql = "SELECT id, fen, moves, rating, themes, title FROM puzzles WHERE rating BETWEEN ? AND ?"
+            if use_exclude and exclude_clean:
+                placeholders = ",".join("?" for _ in exclude_clean)
+                sql += f" AND id NOT IN ({placeholders})"
+                params.extend(exclude_clean)
+            sql += " ORDER BY RANDOM() LIMIT ?"
+            params.append(limit)
+            return [dict(r) for r in conn.execute(sql, params).fetchall()]
+
+        rows = run_fetch(True)
+        if not rows and exclude_clean:
+            rows = run_fetch(False)
+        if not rows:
+            # Agar aniq oralig'ida topilmasa, eng yaqin masalalarni qaytaramiz
+            mid = (min_elo + max_elo) // 2
+            rows = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT id, fen, moves, rating, themes, title FROM puzzles ORDER BY ABS(rating - ?) ASC LIMIT ?",
+                    (mid, limit),
+                ).fetchall()
+            ]
+        return rows, total_in_db
+    finally:
+        conn.close()
+
+
+def query_rush_puzzles(limit: int = 30) -> tuple:
+    """Puzzle Rush uchun osondan qiyinga qarab o'sib boruvchi masalalar zanjiri."""
+    conn = sqlite3.connect(PUZZLES_DB_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        total_in_db = conn.execute("SELECT COUNT(*) FROM puzzles").fetchone()[0]
+        bands = [
+            (200, 599, 6),
+            (600, 999, 6),
+            (1000, 1499, 6),
+            (1500, 1999, 6),
+            (2000, 3000, 6),
+        ]
+        result = []
+        seen = set()
+        for lo, hi, cnt in bands:
+            rows = conn.execute(
+                "SELECT id, fen, moves, rating, themes, title FROM puzzles WHERE rating BETWEEN ? AND ? ORDER BY RANDOM() LIMIT ?",
+                (lo, hi, cnt),
+            ).fetchall()
+            band_items = [dict(r) for r in rows if r["id"] not in seen]
+            band_items.sort(key=lambda x: x["rating"])
+            for item in band_items:
+                seen.add(item["id"])
+                result.append(item)
+        return result[:limit], total_in_db
+    finally:
+        conn.close()
+
+
+def query_puzzles_stats() -> dict:
+    conn = sqlite3.connect(PUZZLES_DB_PATH)
+    try:
+        total = conn.execute("SELECT COUNT(*) FROM puzzles").fetchone()[0]
+        tiers = {
+            "200": conn.execute("SELECT COUNT(*) FROM puzzles WHERE rating BETWEEN 200 AND 599").fetchone()[0],
+            "600": conn.execute("SELECT COUNT(*) FROM puzzles WHERE rating BETWEEN 600 AND 999").fetchone()[0],
+            "1000": conn.execute("SELECT COUNT(*) FROM puzzles WHERE rating BETWEEN 1000 AND 1499").fetchone()[0],
+            "1500": conn.execute("SELECT COUNT(*) FROM puzzles WHERE rating BETWEEN 1500 AND 1999").fetchone()[0],
+            "2000": conn.execute("SELECT COUNT(*) FROM puzzles WHERE rating >= 2000").fetchone()[0],
+        }
+        return {"total": total, "tiers": tiers, "source": "sqlite"}
+    finally:
+        conn.close()
 
 
 @dp.message(CommandStart())
@@ -58,7 +180,6 @@ async def cmd_start(message: types.Message):
         )
         return
 
-    # Oddiy /start -> Bosh sahifa (Home Lobby) ochiladi, bo'sh xonaga kirmaydi
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [
             InlineKeyboardButton(
@@ -71,8 +192,9 @@ async def cmd_start(message: types.Message):
     await message.answer(
         "♟ <b>Chess Bot — Shaxmat Mini App</b>\n\n"
         "• 🤖 Bot bilan 4 xil darajada o‘ynang\n"
+        "• 🧩 200–2000+ ELO masalalar va 🔥 Puzzle Rush\n"
         "• 🤝 Do‘stingizni havola yoki xona kodi bilan taklif qiling\n"
-        "• 📊 Har bir partiyani Chess.com uslubida tahlil qiling (Game Review)\n\n"
+        "• 📊 Har bir partiyani Chess.com uslubida tahlil qiling\n\n"
         "Boshlash uchun pastdagi tugmani bosing:",
         reply_markup=kb,
         parse_mode="HTML",
@@ -88,6 +210,41 @@ async def config_handler(_request: web.Request):
 
 async def health_handler(_request: web.Request):
     return web.json_response({"status": "ok", "rooms": len(ROOMS)})
+
+
+async def puzzles_handler(request: web.Request):
+    try:
+        min_elo = int(request.query.get("min_elo", "200"))
+        max_elo = int(request.query.get("max_elo", "3000"))
+        limit = min(50, max(1, int(request.query.get("limit", "15"))))
+    except ValueError:
+        min_elo, max_elo, limit = 200, 3000, 15
+
+    exclude_raw = request.query.get("exclude", "")
+    exclude_ids = exclude_raw.split(",") if exclude_raw else []
+    puzzles, total_in_db = query_puzzles(min_elo, max_elo, limit, exclude_ids)
+    return web.json_response({
+        "puzzles": puzzles,
+        "totalInDb": total_in_db,
+        "source": "sqlite",
+    })
+
+
+async def puzzles_rush_handler(request: web.Request):
+    try:
+        limit = min(60, max(10, int(request.query.get("limit", "30"))))
+    except ValueError:
+        limit = 30
+    puzzles, total_in_db = query_rush_puzzles(limit)
+    return web.json_response({
+        "puzzles": puzzles,
+        "totalInDb": total_in_db,
+        "source": "sqlite",
+    })
+
+
+async def puzzles_stats_handler(_request: web.Request):
+    return web.json_response(query_puzzles_stats())
 
 
 async def chess_ws_handler(request: web.Request):
@@ -227,6 +384,9 @@ async def send_game_summary_to_telegram(room: dict, data: dict):
 
 async def main():
     global BOT_USERNAME
+    puzzle_count = init_puzzles_db()
+    print(f"🧩 SQLite Puzzles bazasi tayyor: {puzzle_count} ta masala")
+
     me = await bot.get_me()
     BOT_USERNAME = me.username or ""
     print(f"Bot aniqlandi: @{BOT_USERNAME}")
@@ -234,6 +394,9 @@ async def main():
     app = web.Application()
     app.router.add_get("/health", health_handler)
     app.router.add_get("/api/config", config_handler)
+    app.router.add_get("/api/puzzles", puzzles_handler)
+    app.router.add_get("/api/puzzles/rush", puzzles_rush_handler)
+    app.router.add_get("/api/puzzles/stats", puzzles_stats_handler)
     app.router.add_get("/ws/{room_id}", chess_ws_handler)
 
     dist_dir = os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")
