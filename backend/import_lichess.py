@@ -24,11 +24,11 @@ LICHESS_URL = "https://database.lichess.org/lichess_db_puzzle.csv.zst"
 
 # Har bir ELO darajasi uchun maqsad soni (jami 5000 ta ~ 1.2 MB SQLite)
 TIERS = [
-    (400, 599, 1000),
-    (600, 999, 1000),
-    (1000, 1499, 1000),
-    (1500, 1999, 1000),
-    (2000, 2600, 1000),
+    (400, 599, 2000),
+    (600, 999, 2000),
+    (1000, 1499, 2000),
+    (1500, 1999, 2000),
+    (2000, 2600, 2000),
 ]
 
 THEME_UZ = {
