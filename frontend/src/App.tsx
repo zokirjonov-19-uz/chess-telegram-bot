@@ -12,6 +12,8 @@ import { Chessboard } from 'react-chessboard';
 import { useChessSocket, IncomingMove } from './hooks/useChessSocket';
 import { GameReview } from './components/GameReview';
 import { PuzzlesView } from './components/PuzzlesView';
+import { LearnView } from './components/LearnView';
+import { loadLearnProgress, LearnProgress } from './utils/learnStorage';
 import { loadPuzzleProfile, PuzzleProfile } from './utils/puzzleStorage';
 import { EvalBar } from './components/EvalBar';
 import { MoveBadge, BADGE_META } from './components/MoveBadge';
@@ -33,7 +35,7 @@ import {
 
 const ADMIN_TG_ID = 7559431670;
 
-type AppScreen = 'home' | 'bot_setup' | 'friend_setup' | 'puzzles' | 'history' | 'play' | 'review';
+type AppScreen = 'home' | 'bot_setup' | 'friend_setup' | 'puzzles' | 'learn' | 'history' | 'play' | 'review';
 
 interface TimePreset {
   id: string;
@@ -188,6 +190,7 @@ export default function App() {
   // O'yinlar tarixi (localStorage)
   const [savedGames, setSavedGames] = useState<SavedGameRecord[]>(() => loadGameHistory());
   const [puzzleProfile, setPuzzleProfile] = useState<PuzzleProfile>(() => loadPuzzleProfile());
+  const [learnProgress, setLearnProgress] = useState<LearnProgress>(() => loadLearnProgress());
   const [reviewContext, setReviewContext] = useState<ReviewContextState | null>(null);
   const savedSessionIdsRef = useRef<Set<number>>(new Set());
 
@@ -1201,6 +1204,7 @@ export default function App() {
     screen === 'bot_setup' ||
     screen === 'friend_setup' ||
     screen === 'puzzles' ||
+    screen === 'learn' ||
     screen === 'history';
 
   const headerSub =
@@ -1212,6 +1216,8 @@ export default function App() {
       ? 'Xona yaratish yoki kod bilan qo‘shilish'
       : screen === 'puzzles'
       ? `Puzzles ELO: ${puzzleProfile.elo} • 🔥 ${puzzleProfile.streak}`
+      : screen === 'learn'
+      ? `Ta'lim • ${learnProgress.completedLessons.length}/20 dars • ${learnProgress.completedOpenings.length}/52 debyut`
       : screen === 'history'
       ? `Jami saqlangan o‘yinlar: ${savedGames.length}`
       : screen === 'review'
@@ -1411,6 +1417,20 @@ export default function App() {
 
             <button
               className="action-hero-card glass-panel"
+              onClick={() => setScreen('learn')}
+            >
+              <div className="action-icon-wrap purple">🎓</div>
+              <div className="action-text">
+                <div className="action-title">Ta&apos;lim (Learn • 52 Debyut)</div>
+                <div className="action-desc">
+                  Asoslar, taktikalar va 52 ta himoya-hujum darsliklari
+                </div>
+              </div>
+              <span className="action-chevron">›</span>
+            </button>
+
+            <button
+              className="action-hero-card glass-panel"
               onClick={() => setScreen('history')}
             >
               <div className="action-icon-wrap teal">📊</div>
@@ -1592,6 +1612,19 @@ export default function App() {
             });
             setScreen('review');
           }}
+        />
+      )}
+
+      {/* ==================== 3.8 TA'LIM (LEARN & 52 OPENINGS) ==================== */}
+      {screen === 'learn' && (
+        <LearnView
+          onPlayCoach={() => {
+            setGameMode('bot');
+            setBotLevel('medium');
+            setLiveEvalEnabled(true);
+            resetGame(selectedTimePreset, 'play');
+          }}
+          onProgressChange={(lp) => setLearnProgress(lp)}
         />
       )}
 
@@ -1886,7 +1919,7 @@ export default function App() {
         />
       )}
 
-      {/* PASTKI NAVIGATSIYA PANELI (5 bo'lim) */}
+      {/* PASTKI NAVIGATSIYA PANELI (Chess.com uslubida: Bosh, Puzzles, Ta'lim, Do'st, Tarix) */}
       {isLobbyScreen && (
         <nav className="lobby-nav lobby-nav-5 glass-panel">
           <button
@@ -1897,18 +1930,18 @@ export default function App() {
             <small>Bosh</small>
           </button>
           <button
-            className={`lobby-nav-btn ${screen === 'bot_setup' ? 'active' : ''}`}
-            onClick={() => setScreen('bot_setup')}
-          >
-            <span>🤖</span>
-            <small>Bot</small>
-          </button>
-          <button
             className={`lobby-nav-btn ${screen === 'puzzles' ? 'active' : ''}`}
             onClick={() => setScreen('puzzles')}
           >
             <span>🧩</span>
             <small>Puzzles</small>
+          </button>
+          <button
+            className={`lobby-nav-btn ${screen === 'learn' ? 'active' : ''}`}
+            onClick={() => setScreen('learn')}
+          >
+            <span>🎓</span>
+            <small>Ta&apos;lim</small>
           </button>
           <button
             className={`lobby-nav-btn ${screen === 'friend_setup' ? 'active' : ''}`}
