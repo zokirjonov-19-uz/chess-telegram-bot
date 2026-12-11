@@ -12,6 +12,51 @@ import { Chessboard } from 'react-chessboard';
 import { useChessSocket, IncomingMove } from './hooks/useChessSocket';
 import { GameReview } from './components/GameReview';
 import { PuzzlesView } from './components/PuzzlesView';
+import { DailyPuzzleView } from './components/DailyPuzzleView';
+import { FriendsView, FriendItem } from './components/FriendsView';
+import { ProfileView } from './components/ProfileView';
+import { ThemesView } from './components/ThemesView';
+import { useChessTheme } from './utils/themeManager';
+import { getCoachGameOverComment, getCoachImmediateComment, getCoachRatedComment } from './utils/coachCommentary';
+import { GameVariant } from './utils/chessVariants';
+import { isSoundMuted, playNotifySound, playSoundForMove, setSoundMuted } from './utils/chessSounds';
+import {
+  IconBlitz,
+  IconBullet,
+  IconChessBot,
+  IconChessPawnLogo,
+  IconDailyCalendar,
+  IconDailySun,
+  IconDiamondBlue,
+  IconFriendsDual,
+  IconNavFriends,
+  IconNavHistory,
+  IconNavProfile,
+  IconNavHome,
+  IconNavLearn,
+  IconNavPuzzles,
+  IconPlayTriangle,
+  IconPuzzleOrange,
+  IconPuzzleRush,
+  IconRapid,
+  IconStatsBars,
+  IconStreakFlame,
+  IconCheckCircleGreen,
+  IconGearSettings,
+  IconHintBulb,
+  IconResignFlag,
+  IconSoundOff,
+  IconSoundOn,
+  IconStarReview,
+  IconTrophyGold,
+  IconUndoArrow,
+} from './components/ChessIcons';
+import {
+  UserHomeProfile,
+  isDailyPuzzleSolvedToday,
+  loadUserHomeProfile,
+  updateRatingAfterGame,
+} from './utils/userProfile';
 import { LearnView } from './components/LearnView';
 import { loadLearnProgress, LearnProgress } from './utils/learnStorage';
 import { loadPuzzleProfile, PuzzleProfile } from './utils/puzzleStorage';
@@ -35,7 +80,7 @@ import {
 
 const ADMIN_TG_ID = 7559431670;
 
-type AppScreen = 'home' | 'bot_setup' | 'friend_setup' | 'puzzles' | 'learn' | 'history' | 'play' | 'review';
+type AppScreen = 'home' | 'daily_puzzle' | 'bot_setup' | 'coach_setup' | 'friend_setup' | 'puzzles' | 'learn' | 'profile' | 'themes' | 'history' | 'play' | 'review';
 
 interface TimePreset {
   id: string;
@@ -171,10 +216,26 @@ export default function App() {
   const tgUserName = tgUser?.first_name || 'Siz';
   const tgUserId = Number(tgUser?.id || 0);
   const isAdmin = tgUserId === ADMIN_TG_ID;
+  const tgUsername = (tgUser as any)?.username || '';
+  const tgPhotoUrl = (tgUser as any)?.photo_url || '';
+  const resolvedUserPhoto =
+    tgPhotoUrl || (tgUsername ? `https://t.me/i/userpic/320/${tgUsername}.jpg` : '');
+  const [topAvatarBroken, setTopAvatarBroken] = useState<boolean>(false);
+  const { darkSquareStyle, lightSquareStyle, customPieces } = useChessTheme();
+  const [soundOff, setSoundOff] = useState<boolean>(() => isSoundMuted());
+  const [challengeBanner, setChallengeBanner] = useState<{
+    title: string;
+    detail: string;
+    notified: boolean;
+    roomCode: string;
+  } | null>(null);
+  const [coachLiveMsg, setCoachLiveMsg] = useState<string>(
+    'Bugun shaxmat mahoratingizni oshirish uchun ajoyib kun! Birinchi yurishni qiling.'
+  );
 
   // Taklif havolasi (?room=...) bilan kirilsa darhol o'yinga kiradi; aks holda Bosh sahifa (Home)
   const [screen, setScreen] = useState<AppScreen>(initialUrlRoom ? 'play' : 'home');
-  const [gameMode, setGameMode] = useState<'bot' | 'friend'>(
+  const [gameMode, setGameMode] = useState<'bot' | 'coach' | 'friend'>(
     initialUrlRoom ? 'friend' : 'bot'
   );
   const [roomId, setRoomId] = useState<string>(() => initialUrlRoom || generateRoomCode());
@@ -191,6 +252,8 @@ export default function App() {
   const [savedGames, setSavedGames] = useState<SavedGameRecord[]>(() => loadGameHistory());
   const [puzzleProfile, setPuzzleProfile] = useState<PuzzleProfile>(() => loadPuzzleProfile());
   const [learnProgress, setLearnProgress] = useState<LearnProgress>(() => loadLearnProgress());
+  const [homeProfile, setHomeProfile] = useState<UserHomeProfile>(() => loadUserHomeProfile());
+  const [showPlaySheet, setShowPlaySheet] = useState<boolean>(false);
   const [reviewContext, setReviewContext] = useState<ReviewContextState | null>(null);
   const savedSessionIdsRef = useRef<Set<number>>(new Set());
 
@@ -237,6 +300,7 @@ export default function App() {
   const autoEngineRef = useRef<StockfishEngine | null>(null);
 
   const gameSessionRef = useRef<number>(1);
+  const roomStartFenRef = useRef<string>('');
   const evalCacheRef = useRef<Map<string, PositionEval>>(new Map());
 
   const showToast = useCallback((text: string) => {
@@ -245,6 +309,21 @@ export default function App() {
       setToastMsg((cur) => (cur === text ? null : cur));
     }, 2600);
   }, []);
+
+  useEffect(() => {
+    if (!tgUserId) return;
+    fetch('/api/users/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tg_id: tgUserId,
+        username: tgUsername,
+        first_name: tgUserName,
+        photo_url: tgPhotoUrl,
+        elo: puzzleProfile.elo || 800,
+      }),
+    }).catch(() => {});
+  }, [tgUserId, tgUsername, tgUserName, tgPhotoUrl, puzzleProfile.elo]);
 
   useEffect(() => {
     botEngineRef.current = new StockfishEngine();
@@ -409,17 +488,21 @@ export default function App() {
         setLiveEvalWhiteCp(whiteCp);
         setLiveMateWhite(whiteMate);
         setLiveBadges((prev) =>
-          prev.map((item) =>
-            item.ply === plyIndex
-              ? { ...item, rating, evalWhiteCp: whiteCp, mateWhite: whiteMate }
-              : item
-          )
+          prev.map((item) => {
+            if (item.ply === plyIndex) {
+              if (gameMode === 'coach' && moverColor === playerBotColor) {
+                setCoachLiveMsg(getCoachRatedComment(item.san, rating));
+              }
+              return { ...item, rating, evalWhiteCp: whiteCp, mateWhite: whiteMate };
+            }
+            return item;
+          })
         );
       } catch {
         // ignore
       }
     },
-    [liveEvalEnabled]
+    [liveEvalEnabled, gameMode, playerBotColor]
   );
 
   const applyMoveToGame = useCallback(
@@ -469,6 +552,30 @@ export default function App() {
         setLegalTargets([]);
         setHintArrow([]);
 
+        playSoundForMove({
+          captured: move.captured,
+          san: move.san,
+          isCheck: next.inCheck(),
+          isCheckmate: next.isCheckmate(),
+          isStalemate: next.isStalemate() || next.isDraw(),
+          isPromotion: Boolean(move.promotion),
+          isVictory: move.color === activeColor,
+        });
+
+        if (gameMode === 'coach') {
+          const isPlayerMv = move.color === playerBotColor;
+          setCoachLiveMsg(
+            getCoachImmediateComment({
+              san: move.san,
+              captured: move.captured,
+              isCheck: next.inCheck(),
+              isCheckmate: next.isCheckmate(),
+              isCastle: move.san === 'O-O' || move.san === 'O-O-O',
+              isPlayerMove: isPlayerMv,
+              moveNumber: Math.floor(plyIndex / 2) + 1,
+            })
+          );
+        }
         checkChessGameOver(next);
         evaluateMoveInQueue(
           sessionId,
@@ -485,7 +592,7 @@ export default function App() {
         return null;
       }
     },
-    [selectedTimePreset, checkChessGameOver, evaluateMoveInQueue]
+    [selectedTimePreset, checkChessGameOver, evaluateMoveInQueue, gameMode, playerBotColor]
   );
 
   // Taymer sanagichi
@@ -513,7 +620,7 @@ export default function App() {
 
   // Bot yurishi
   useEffect(() => {
-    if (gameMode !== 'bot' || screen !== 'play') return;
+    if ((gameMode !== 'bot' && gameMode !== 'coach') || screen !== 'play') return;
     if (gameResult !== null || game.isGameOver()) return;
     if (game.turn() === playerBotColor) return;
 
@@ -555,11 +662,17 @@ export default function App() {
   }, [game, gameMode, playerBotColor, botLevel, screen, gameResult, applyMoveToGame]);
 
   const resetGame = useCallback(
-    (presetOverride?: TimePreset, targetScreen: AppScreen = 'play') => {
+    (
+      presetOverride?: TimePreset,
+      targetScreen: AppScreen = 'play',
+      startFenOverride?: string
+    ) => {
       const preset = presetOverride || selectedTimePreset;
+      const fen = startFenOverride !== undefined ? startFenOverride : '';
+      roomStartFenRef.current = fen;
       gameSessionRef.current += 1;
       evalCacheRef.current.clear();
-      setGame(new Chess());
+      setGame(fen ? new Chess(fen) : new Chess());
       setGameResult(null);
       setShowResultModal(false);
       setShowResignDrawModal(false);
@@ -575,6 +688,7 @@ export default function App() {
       setLiveBadges([]);
       setLiveEvalWhiteCp(0);
       setLiveMateWhite(undefined);
+      setCoachLiveMsg('Ajoyib! Keling, mazmunli o‘yin o‘ynaymiz — birinchi yurishingizni qiling.');
       setWhiteTime(preset.initialSec);
       setBlackTime(preset.initialSec);
     },
@@ -583,37 +697,49 @@ export default function App() {
 
   const handleInitMoves = useCallback(
     (moves: IncomingMove[]) => {
-      const synced = new Chess();
-      const badges: LiveMoveBadgeRecord[] = [];
-      for (const m of moves) {
-        try {
-          const mv = synced.move({
-            from: m.from as Square,
-            to: m.to as Square,
-            promotion: m.promotion || 'q',
-          });
-          if (mv) {
-            const ply = synced.history().length - 1;
-            badges.push({
-              ply,
-              moveNumber: Math.floor(ply / 2) + 1,
-              color: mv.color,
-              san: mv.san,
-              from: mv.from as Square,
-              to: mv.to as Square,
-              fenAfter: synced.fen(),
+      const applyMovesFromFen = (baseFen: string) => {
+        roomStartFenRef.current = baseFen;
+        const synced = baseFen ? new Chess(baseFen) : new Chess();
+        const badges: LiveMoveBadgeRecord[] = [];
+        for (const m of moves) {
+          try {
+            const mv = synced.move({
+              from: m.from as Square,
+              to: m.to as Square,
+              promotion: m.promotion || 'q',
             });
+            if (mv) {
+              const ply = synced.history().length - 1;
+              badges.push({
+                ply,
+                moveNumber: Math.floor(ply / 2) + 1,
+                color: mv.color,
+                san: mv.san,
+                from: mv.from as Square,
+                to: mv.to as Square,
+                fenAfter: synced.fen(),
+              });
+            }
+          } catch {
+            break;
           }
-        } catch {
-          break;
         }
+        setLiveBadges(badges);
+        setViewPly(null);
+        setGame(synced);
+        checkChessGameOver(synced);
+      };
+
+      if (roomStartFenRef.current) {
+        applyMovesFromFen(roomStartFenRef.current);
+      } else {
+        fetch(`/api/room/${encodeURIComponent(roomId)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => applyMovesFromFen(data?.start_fen || ''))
+          .catch(() => applyMovesFromFen(''));
       }
-      setLiveBadges(badges);
-      setViewPly(null);
-      setGame(synced);
-      checkChessGameOver(synced);
     },
-    [checkChessGameOver]
+    [checkChessGameOver, roomId]
   );
 
   const handleOpponentMove = useCallback(
@@ -697,11 +823,12 @@ export default function App() {
   useEffect(() => {
     if (screen === 'friend_setup' && gameMode === 'friend' && opponentJoined) {
       setScreen('play');
+      playNotifySound();
       showToast('Do‘stingiz qo‘shildi! O‘yin boshlandi.');
     }
   }, [screen, gameMode, opponentJoined, showToast]);
 
-  const activeColor = gameMode === 'bot' ? playerBotColor : myColor;
+  const activeColor = gameMode === 'friend' ? myColor : playerBotColor;
   const currentBotMeta = DIFFICULTY_LABELS.find((d) => d.id === botLevel)!;
 
   // O'yin tugaganda tarixga avtomatik saqlash (localStorage)
@@ -725,9 +852,15 @@ export default function App() {
         : 'loss';
 
     const oppLabel =
-      gameMode === 'bot'
+      gameMode === 'coach'
+        ? `Murabbiy (${currentBotMeta.elo})`
+        : gameMode === 'bot'
         ? `${currentBotMeta.name} (${currentBotMeta.elo})`
         : opponentName;
+
+    if (gameMode === 'coach') {
+      setCoachLiveMsg(getCoachGameOverComment(outcome));
+    }
 
     const whiteName = mySide === 'w' ? tgUserName : oppLabel;
     const blackName = mySide === 'b' ? tgUserName : oppLabel;
@@ -735,7 +868,7 @@ export default function App() {
     const record: SavedGameRecord = {
       id: `${Date.now()}-${sessionId}`,
       dateIso: new Date().toISOString(),
-      mode: gameMode,
+      mode: gameMode === 'friend' ? 'friend' : 'bot',
       opponentName: oppLabel,
       myColor: mySide,
       whiteName,
@@ -749,6 +882,11 @@ export default function App() {
     };
 
     setSavedGames(saveGameToHistory(record));
+    const oppNumericElo =
+      gameMode === 'friend' ? 1000 : Number(currentBotMeta.elo) || 1000;
+    setHomeProfile(
+      updateRatingAfterGame(selectedTimePreset.group, oppNumericElo, outcome)
+    );
   }, [gameResult, activeColor, gameMode, currentBotMeta, opponentName, tgUserName, selectedTimePreset]);
 
   // ADMIN AUTO-PLAY
@@ -766,7 +904,7 @@ export default function App() {
     }
 
     const isMyTurn =
-      gameMode === 'bot'
+      gameMode !== 'friend'
         ? curGame.turn() === playerBotColor
         : myColor !== 'spectator' && curGame.turn() === myColor;
 
@@ -896,6 +1034,19 @@ export default function App() {
     resetGame(selectedTimePreset, 'play');
   };
 
+  const handleStartCoachMatch = () => {
+    const chosenColor: 'w' | 'b' =
+      colorChoice === 'random'
+        ? Math.random() < 0.5
+          ? 'w'
+          : 'b'
+        : colorChoice;
+    setGameMode('coach');
+    setLiveEvalEnabled(true);
+    setPlayerBotColor(chosenColor);
+    resetGame(TIME_PRESETS[0], 'play');
+  };
+
   const handleOpenFriendLobby = () => {
     const freshRoom = generateRoomCode();
     setGameMode('friend');
@@ -919,10 +1070,11 @@ export default function App() {
     resetGame(selectedTimePreset, 'play');
   };
 
-  const handleInviteFriend = () => {
+  const handleInviteFriend = (roomOverride?: string) => {
+    const targetRoom = typeof roomOverride === 'string' && roomOverride ? roomOverride : roomId;
     const inviteLink = botUsername
-      ? `https://t.me/${botUsername}?start=${roomId}`
-      : `${window.location.origin}/?room=${roomId}`;
+      ? `https://t.me/${botUsername}?start=${targetRoom}`
+      : `${window.location.origin}/?room=${targetRoom}`;
     const shareText = '♟ Shaxmat o‘ynaymizmi? Xonaga qo‘shilish uchun havolani bosing:';
     const telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent(
       inviteLink
@@ -959,7 +1111,7 @@ export default function App() {
   const handleOfferOrAgreeDraw = () => {
     setShowResignDrawModal(false);
     if (gameResult !== null) return;
-    if (gameMode === 'bot') {
+    if (gameMode !== 'friend') {
       finishGame({
         winner: 'draw',
         title: 'Durang!',
@@ -973,7 +1125,7 @@ export default function App() {
   };
 
   const handleHint = async () => {
-    if (gameMode !== 'bot' || !canPlayerMoveNow()) return;
+    if (gameMode === 'friend' || !canPlayerMoveNow()) return;
     if (!evalEngineRef.current) evalEngineRef.current = new StockfishEngine();
     const res = await evalEngineRef.current.evaluatePosition(game.fen(), 11);
     const uci = res.bestMove?.uci;
@@ -989,7 +1141,7 @@ export default function App() {
   };
 
   const handleUndo = () => {
-    if (gameMode !== 'bot' || isBotThinking || game.history().length === 0 || gameResult) {
+    if (gameMode === 'friend' || isBotThinking || game.history().length === 0 || gameResult) {
       return;
     }
     const next = new Chess();
@@ -1009,7 +1161,7 @@ export default function App() {
 
   const openCurrentGameReview = () => {
     const oppLabel =
-      gameMode === 'bot' ? currentBotMeta.name : opponentName;
+      gameMode === 'coach' ? 'Murabbiy' : gameMode === 'bot' ? currentBotMeta.name : opponentName;
     const mySide: 'w' | 'b' = activeColor === 'b' ? 'b' : 'w';
     setReviewContext({
       pgn: game.pgn(),
@@ -1118,7 +1270,9 @@ export default function App() {
   const bottomColor: 'w' | 'b' = isBoardFlipped ? 'b' : 'w';
 
   const topName =
-    gameMode === 'bot'
+    gameMode === 'coach'
+      ? `Murabbiy (${currentBotMeta.elo})`
+      : gameMode === 'bot'
       ? `${currentBotMeta.name} (${currentBotMeta.elo})`
       : opponentName;
   const bottomName = tgUserName;
@@ -1202,6 +1356,9 @@ export default function App() {
   const isLobbyScreen =
     screen === 'home' ||
     screen === 'bot_setup' ||
+    screen === 'coach_setup' ||
+    screen === 'profile' ||
+    screen === 'themes' ||
     screen === 'friend_setup' ||
     screen === 'puzzles' ||
     screen === 'learn' ||
@@ -1212,8 +1369,16 @@ export default function App() {
       ? 'Chess.com uslubidagi Mini App'
       : screen === 'bot_setup'
       ? 'Bot darajasi va vaqtni tanlang'
+      : screen === 'coach_setup'
+      ? 'Murabbiy bilan o‘ynash (Play Coach)'
+      : screen === 'profile'
+      ? `${tgUserName} • Profil va Tarix`
+      : screen === 'themes'
+      ? 'Mavzular • 25 taxta, 25 dona, 25 fon'
       : screen === 'friend_setup'
       ? 'Xona yaratish yoki kod bilan qo‘shilish'
+      : screen === 'daily_puzzle'
+      ? `Kunlik masala • 🔥 ${homeProfile.dailyPuzzleStreak} kunlik seriya`
       : screen === 'puzzles'
       ? `Puzzles ELO: ${puzzleProfile.elo} • 🔥 ${puzzleProfile.streak}`
       : screen === 'learn'
@@ -1222,6 +1387,10 @@ export default function App() {
       ? `Jami saqlangan o‘yinlar: ${savedGames.length}`
       : screen === 'review'
       ? 'Stockfish Game Review'
+      : gameMode === 'coach'
+      ? isBotThinking
+        ? 'Murabbiy o‘ylamoqda...'
+        : `Murabbiy (${currentBotMeta.elo})`
       : gameMode === 'bot'
       ? isAutoThinking
         ? '⚡ Auto tahlil qilmoqda...'
@@ -1233,65 +1402,167 @@ export default function App() {
   return (
     <div className={`app-shell ${isLobbyScreen ? 'with-nav-pad' : ''}`}>
       {/* YUQORI SARLAVHA */}
-      <header className="topbar glass-panel">
-        <div className="topbar-left">
-          {screen !== 'home' ? (
-            <button
-              className="back-circle-btn"
-              onClick={() => {
-                if (screen === 'review' && reviewContext) {
-                  setScreen(reviewContext.returnTo);
-                } else {
-                  setScreen('home');
-                }
-              }}
-              title="Ortga"
-            >
-              ←
-            </button>
-          ) : (
-            <span className="logo-pawn">♟</span>
-          )}
-          <div className="topbar-text">
-            <div className="topbar-title">Chess Bot</div>
-            <div className="topbar-sub">{headerSub}</div>
-          </div>
-        </div>
+      <header className={`topbar glass-panel ${screen === 'home' ? 'home-topbar' : ''}`}>
+        {screen === 'home' ? (
+          <>
+            <div className="home-top-left">
+              <button
+                className="home-user-badge home-tg-avatar-btn"
+                onClick={() => setScreen('profile')}
+                title="Profil"
+              >
+                {resolvedUserPhoto && !topAvatarBroken ? (
+                  <img
+                    src={resolvedUserPhoto}
+                    alt={tgUserName}
+                    className="home-user-photo"
+                    onError={() => setTopAvatarBroken(true)}
+                  />
+                ) : (
+                  <img src="/learn/pawn-3d.png" alt="Profil" className="home-user-pawn" />
+                )}
+              </button>
+              <button
+                className="streak-pill"
+                onClick={() => setScreen('daily_puzzle')}
+                title="Kunlik faollik seriyasi"
+              >
+                <IconStreakFlame size={17} />
+                <strong>{homeProfile.dailyStreak}</strong>
+              </button>
+            </div>
 
-        <div className="topbar-actions">
-          {isAdmin && (
-            <button
-              className={`auto-chip ${autoPlayEnabled ? 'active' : ''}`}
-              onClick={() => setAutoPlayEnabled((v) => !v)}
-              title="Admin Auto-Play"
-            >
-              ⚡ AUTO
-            </button>
-          )}
-          {screen === 'play' && (
-            <>
+            <div className="home-brand-center">
+              <IconChessPawnLogo size={24} />
+              <span className="home-brand-name">Chess.uz</span>
+            </div>
+
+            <div className="topbar-actions">
+              {isAdmin && (
+                <button
+                  className={`auto-chip ${autoPlayEnabled ? 'active' : ''}`}
+                  onClick={() => setAutoPlayEnabled((v) => !v)}
+                  title="Admin Auto-Play"
+                >
+                  <IconBlitz size={14} />
+                </button>
+              )}
               <button
-                className="icon-chip"
-                onClick={() =>
-                  setScreen(gameMode === 'bot' ? 'bot_setup' : 'friend_setup')
-                }
-                title="Sozlamalar"
+                className="diamond-pill"
+                onClick={() => setScreen('puzzles')}
+                title="Puzzles reytingi"
               >
-                ⚙
+                <IconDiamondBlue size={16} />
+                <strong>{puzzleProfile.elo}</strong>
               </button>
               <button
-                className="mode-btn"
-                onClick={openCurrentGameReview}
-                disabled={game.history().length === 0}
+                className="icon-chip-svg"
+                onClick={handleOpenFriendLobby}
+                title="Do‘stlar"
               >
-                📊 Review
+                <IconFriendsDual size={22} />
               </button>
-            </>
-          )}
-        </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="topbar-left">
+              <button
+                className="back-circle-btn"
+                onClick={() => {
+                  if (screen === 'review' && reviewContext) {
+                    setScreen(reviewContext.returnTo);
+                  } else if (screen === 'themes') {
+                    setScreen('profile');
+                  } else {
+                    setScreen('home');
+                  }
+                }}
+                title="Ortga"
+              >
+                ←
+              </button>
+              <div className="topbar-text">
+                <div className="topbar-title">Chess.uz</div>
+                <div className="topbar-sub">{headerSub}</div>
+              </div>
+            </div>
+
+            <div className="topbar-actions">
+              {isAdmin && (
+                <button
+                  className={`auto-chip ${autoPlayEnabled ? 'active' : ''}`}
+                  onClick={() => setAutoPlayEnabled((v) => !v)}
+                  title="Admin Auto-Play"
+                >
+                  ⚡ AUTO
+                </button>
+              )}
+              {screen === 'play' && (
+                <>
+                  <button
+                    className="icon-chip"
+                    onClick={() => {
+                      const next = !soundOff;
+                      setSoundOff(next);
+                      setSoundMuted(next);
+                    }}
+                    title={soundOff ? 'Ovozni yoqish' : 'Ovozni o‘chirish'}
+                  >
+                    {soundOff ? <IconSoundOff size={17} /> : <IconSoundOn size={17} />}
+                  </button>
+                  <button
+                    className="icon-chip"
+                    onClick={() =>
+                      setScreen(gameMode === 'coach' ? 'coach_setup' : gameMode === 'bot' ? 'bot_setup' : 'friend_setup')
+                    }
+                    title="Sozlamalar"
+                  >
+                    <IconGearSettings size={17} />
+                  </button>
+                  <button
+                    className="mode-btn rv-top-btn"
+                    onClick={openCurrentGameReview}
+                    disabled={game.history().length === 0}
+                  >
+                    <IconStarReview size={15} />
+                    <span>Tahlil</span>
+                  </button>
+                </>
+              )}
+            </div>
+          </>
+        )}
       </header>
 
       {toastMsg && <div className="glass-toast">{toastMsg}</div>}
+
+      {challengeBanner && (
+        <div
+          className={`cc-sent-banner ${challengeBanner.notified ? 'ok' : 'warn'}`}
+        >
+          <IconCheckCircleGreen size={24} />
+          <div className="cc-sent-banner-text">
+            <strong>{challengeBanner.title}</strong>
+            <small>{challengeBanner.detail}</small>
+          </div>
+          {!challengeBanner.notified && (
+            <button
+              className="cc-sent-share-btn"
+              onClick={() => handleInviteFriend(challengeBanner.roomCode)}
+            >
+              Yuborish
+            </button>
+          )}
+          <button
+            className="cc-sent-close-btn"
+            onClick={() => setChallengeBanner(null)}
+            title="Yopish"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Raqibdan kelgan durang taklifi banneri */}
       {incomingDrawFrom && screen === 'play' && !gameResult && (
@@ -1320,47 +1591,17 @@ export default function App() {
         </div>
       )}
 
-      {/* ==================== 1. BOSH SAHIFA (HOME LOBBY) ==================== */}
+      {/* ==================== 1. BOSH SAHIFA (CHESS.COM STYLE HOME) ==================== */}
       {screen === 'home' && (
-        <div className="home-screen">
-          <div className="profile-hero glass-panel">
-            <div className="profile-top">
-              <div className="profile-avatar-lg">♔</div>
-              <div className="profile-meta">
-                <div className="profile-name">
-                  {tgUserName} {isAdmin && <span className="admin-tag">ADMIN</span>}
-                </div>
-                <div className="profile-sub">
-                  {stats.total > 0
-                    ? `G‘alaba foizi: ${stats.winRate}% • ${stats.total} ta partiya`
-                    : 'Hali o‘yin o‘ynalmagan — birinchi partiyani boshlang!'}
-                </div>
-              </div>
-            </div>
-
-            <div className="stats-pill-row">
-              <div className="stat-box">
-                <strong className="stat-win">{stats.wins}</strong>
-                <span>G‘alaba</span>
-              </div>
-              <div className="stat-box">
-                <strong className="stat-draw">{stats.draws}</strong>
-                <span>Durang</span>
-              </div>
-              <div className="stat-box">
-                <strong className="stat-loss">{stats.losses}</strong>
-                <span>Mag‘lubiyat</span>
-              </div>
-            </div>
-          </div>
-
+        <div className="home-screen chesscom-home">
+          {/* Davom etayotgan partiya banneri */}
           {game.history().length > 0 && !gameResult && (
             <button
               className="resume-banner glass-panel"
               onClick={() => setScreen('play')}
             >
               <div>
-                <strong>▶ Davom etayotgan o‘yin</strong>
+                <strong>Davom etayotgan o‘yin</strong>
                 <small>
                   {gameMode === 'bot'
                     ? `Bot: ${currentBotMeta.name}`
@@ -1372,127 +1613,342 @@ export default function App() {
             </button>
           )}
 
-          <div className="home-action-grid">
+          {/* 1. CHESS.COM TOP HERO CAROUSEL (Puzzles Banner + Daily Puzzle + Bots + Coach + Rush) */}
+          <div className="cc-quick-scroll cc-hero-scroll">
+            {/* Featured Puzzles Hero Card (matches Chess.com screenshot!) */}
+            <div
+              className="cc-hero-banner"
+              onClick={() => setScreen('puzzles')}
+              role="button"
+              tabIndex={0}
+            >
+              <div className="cc-hero-bg-grid" />
+              <img
+                src="/learn/pawn-3d.png"
+                alt=""
+                className="cc-hero-3d-piece"
+              />
+              <div className="cc-hero-top">
+                <span className="cc-hero-badge">
+                  <IconDiamondBlue size={16} />
+                  <span>{puzzleProfile.elo}</span>
+                </span>
+                <span className="cc-hero-title">Puzzles</span>
+              </div>
+              <div className="cc-hero-bottom">
+                <div className="cc-hero-stat">
+                  <span className="cc-hero-points">
+                    {puzzleProfile.solvedCount} ta yechildi
+                  </span>
+                  <span className="cc-hero-streak">
+                    <IconStreakFlame size={14} /> {puzzleProfile.streak}
+                  </span>
+                  <div className="cc-hero-bar">
+                    <div
+                      className="cc-hero-bar-fill"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.max(12, ((puzzleProfile.elo % 200) / 200) * 100)
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+                <span className="cc-hero-solve-btn">Yechish!</span>
+              </div>
+            </div>
+
+            {/* Daily Puzzle Card */}
             <button
-              className="action-hero-card glass-panel"
+              className={`cc-quick-card cc-dark-card ${
+                isDailyPuzzleSolvedToday(homeProfile) ? 'solved-day' : ''
+              }`}
+              onClick={() => setScreen('daily_puzzle')}
+            >
+              <IconDailyCalendar size={42} />
+              <div className="cc-quick-title">Kunlik masala</div>
+              <div className="cc-quick-sub">
+                {isDailyPuzzleSolvedToday(homeProfile)
+                  ? `Yechildi • ${homeProfile.dailyPuzzleStreak} kun`
+                  : `${homeProfile.dailyPuzzleStreak} kunlik seriya`}
+              </div>
+            </button>
+
+            {/* Play Bots Card */}
+            <button
+              className="cc-quick-card cc-dark-card"
               onClick={() => setScreen('bot_setup')}
             >
-              <div className="action-icon-wrap green">🤖</div>
-              <div className="action-text">
-                <div className="action-title">Bot bilan o‘ynash</div>
-                <div className="action-desc">
-                  4 xil daraja (600–2400) • Jonli tahlil va Hint
-                </div>
+              <IconChessBot size={42} />
+              <div className="cc-quick-title">Botlar bilan</div>
+              <div className="cc-quick-sub">
+                {currentBotMeta.name} ({currentBotMeta.elo})
               </div>
-              <span className="action-chevron">›</span>
             </button>
 
+            {/* Play Coach Card */}
             <button
-              className="action-hero-card glass-panel"
-              onClick={handleOpenFriendLobby}
+              className="cc-quick-card cc-dark-card"
+              onClick={() => setScreen('coach_setup')}
             >
-              <div className="action-icon-wrap blue">🤝</div>
-              <div className="action-text">
-                <div className="action-title">Do‘st bilan o‘ynash</div>
-                <div className="action-desc">
-                  Telegram havola yaratish yoki xona kodi bilan ulanish
-                </div>
+              <div className="cc-coach-frame">
+                <img src="/learn/coach.png" alt="Murabbiy" className="cc-coach-thumb" />
               </div>
-              <span className="action-chevron">›</span>
+              <div className="cc-quick-title">Murabbiy</div>
+              <div className="cc-quick-sub">Jonli tahlil ON</div>
             </button>
 
+            {/* Puzzle Rush Card */}
             <button
-              className="action-hero-card glass-panel"
+              className="cc-quick-card cc-dark-card"
               onClick={() => setScreen('puzzles')}
             >
-              <div className="action-icon-wrap gold">🧩</div>
-              <div className="action-text">
-                <div className="action-title">Puzzles & Puzzle Rush</div>
-                <div className="action-desc">
-                  ELO: {puzzleProfile.elo} • 200–2000+ masalalar va 🔥 Rush
-                </div>
-              </div>
-              <span className="action-chevron">›</span>
-            </button>
-
-            <button
-              className="action-hero-card glass-panel"
-              onClick={() => setScreen('learn')}
-            >
-              <div className="action-icon-wrap purple">🎓</div>
-              <div className="action-text">
-                <div className="action-title">Ta&apos;lim (Learn • 52 Debyut)</div>
-                <div className="action-desc">
-                  Asoslar, taktikalar va 52 ta himoya-hujum darsliklari
-                </div>
-              </div>
-              <span className="action-chevron">›</span>
-            </button>
-
-            <button
-              className="action-hero-card glass-panel"
-              onClick={() => setScreen('history')}
-            >
-              <div className="action-icon-wrap teal">📊</div>
-              <div className="action-text">
-                <div className="action-title">O‘yinlar tarixi & Tahlil</div>
-                <div className="action-desc">
-                  Avvalgi partiyalar ({savedGames.length}) va Game Review
-                </div>
-              </div>
-              <span className="action-chevron">›</span>
+              <IconPuzzleRush size={42} />
+              <div className="cc-quick-title">Puzzle Rush</div>
+              <div className="cc-quick-sub">Rekord: {puzzleProfile.bestRush3}</div>
             </button>
           </div>
 
-          <button
-            className="btn-primary big-green"
-            onClick={() => {
-              setGameMode('bot');
-              setPlayerBotColor('w');
-              resetGame(selectedTimePreset, 'play');
-            }}
-          >
-            ⚡ Tezkor o‘yin ({currentBotMeta.name} • {selectedTimePreset.label})
-          </button>
+          {/* 2. REYTINGLAR (CHESS.COM EXACT SCROLLABLE CARDS: Bullet, Rapid, Blitz, Daily, Puzzles, Barchasi) */}
+          <div className="cc-section-block">
+            <div className="cc-section-header">
+              <h3>Reytinglar</h3>
+              <button className="cc-view-all" onClick={() => setScreen('profile')}>
+                Barchasi ›
+              </button>
+            </div>
 
-          {savedGames.length > 0 && (
-            <div className="card glass-panel">
-              <div className="section-head">
-                <span className="card-title" style={{ margin: 0 }}>
-                  📜 SO‘NGGI O‘YINLAR
-                </span>
-                <button
-                  className="link-btn"
-                  onClick={() => setScreen('history')}
-                >
-                  Barchasi ›
-                </button>
+            <div className="cc-ratings-scroll">
+              <button
+                className="cc-rating-tile cc-dark-card"
+                onClick={() => {
+                  setTimePresetId('1+0');
+                  setScreen('bot_setup');
+                }}
+              >
+                <IconBullet size={38} />
+                <div className="cc-rating-val">
+                  {homeProfile.ratings.bullet.games > 0
+                    ? homeProfile.ratings.bullet.elo
+                    : '—'}
+                </div>
+                <div className="cc-rating-label">Bullet</div>
+              </button>
+
+              <button
+                className="cc-rating-tile cc-dark-card"
+                onClick={() => {
+                  setTimePresetId('10+0');
+                  setScreen('bot_setup');
+                }}
+              >
+                <IconRapid size={38} />
+                <div className="cc-rating-val">
+                  {homeProfile.ratings.rapid.games > 0
+                    ? homeProfile.ratings.rapid.elo
+                    : '—'}
+                </div>
+                <div className="cc-rating-label">Rapid</div>
+              </button>
+
+              <button
+                className="cc-rating-tile cc-dark-card"
+                onClick={() => {
+                  setTimePresetId('5+0');
+                  setScreen('bot_setup');
+                }}
+              >
+                <IconBlitz size={38} />
+                <div className="cc-rating-val">
+                  {homeProfile.ratings.blitz.games > 0
+                    ? homeProfile.ratings.blitz.elo
+                    : '—'}
+                </div>
+                <div className="cc-rating-label">Blitz</div>
+              </button>
+
+              <button
+                className="cc-rating-tile cc-dark-card"
+                onClick={() => setScreen('daily_puzzle')}
+              >
+                <IconDailySun size={38} />
+                <div className="cc-rating-val">
+                  {homeProfile.dailyPuzzleStreak > 0
+                    ? `${homeProfile.dailyPuzzleStreak}k`
+                    : '—'}
+                </div>
+                <div className="cc-rating-label">Kunlik</div>
+              </button>
+
+              <button
+                className="cc-rating-tile cc-dark-card"
+                onClick={() => setScreen('puzzles')}
+              >
+                <IconPuzzleOrange size={38} />
+                <div className="cc-rating-val">{puzzleProfile.elo}</div>
+                <div className="cc-rating-label">Puzzles</div>
+              </button>
+
+              <button
+                className="cc-rating-tile cc-dark-card"
+                onClick={() => setScreen('profile')}
+              >
+                <IconStatsBars size={38} />
+                <div className="cc-rating-val">{stats.total}</div>
+                <div className="cc-rating-label">Statistika</div>
+              </button>
+            </div>
+          </div>
+
+          {/* 3. TA'LIM (LEARN) DAVOM ETTIRISH KARTASI */}
+          <button
+            className="cc-learn-strip cc-dark-card"
+            onClick={() => setScreen('learn')}
+          >
+            <img src="/learn/coach.png" alt="" className="cc-learn-avatar" />
+            <div className="cc-learn-meta">
+              <div className="cc-learn-title">Shaxmat Akademiyasi</div>
+              <div className="cc-learn-sub">
+                {learnProgress.completedLessons.length}/80 dars •{' '}
+                {learnProgress.completedOpenings.length}/52 debyut
               </div>
-              <div className="history-list">
-                {savedGames.slice(0, 3).map((rec) => (
-                  <button
-                    key={rec.id}
-                    className="history-item"
-                    onClick={() => openSavedGameReview(rec, 'home')}
-                  >
-                    <div className={`outcome-dot ${rec.outcome}`}>
-                      {rec.outcome === 'win' ? 'W' : rec.outcome === 'loss' ? 'L' : 'D'}
-                    </div>
-                    <div className="history-info">
-                      <div className="history-opp">
-                        {rec.mode === 'bot' ? '🤖' : '🤝'} {rec.opponentName}
-                      </div>
-                      <div className="history-sub">
-                        {rec.reason} • {rec.movesCount} yurish • {rec.timeLabel}
-                      </div>
-                    </div>
-                    <span className="review-tag">Review ›</span>
-                  </button>
-                ))}
+              <div className="cc-learn-bar">
+                <div
+                  className="cc-learn-bar-fill"
+                  style={{
+                    width: `${Math.max(
+                      4,
+                      Math.round(
+                        ((learnProgress.completedLessons.length +
+                          learnProgress.completedOpenings.length) /
+                          132) *
+                          100
+                      )
+                    )}%`,
+                  }}
+                />
               </div>
             </div>
-          )}
+            <span className="action-chevron">›</span>
+          </button>
+
+          {/* 4. DO'STLAR & SO'NGGI PARTIYALAR */}
+          <div className="cc-section-block">
+            <div className="cc-section-header">
+              <h3>
+                Do‘stlar va Partiyalar{' '}
+                <span className="cc-count-chip">{savedGames.length}</span>
+              </h3>
+              <button className="cc-view-all" onClick={() => setScreen('profile')}>
+                Barchasi ›
+              </button>
+            </div>
+
+            <div className="cc-friends-scroll">
+              <button
+                className="cc-friend-card invite cc-dark-card"
+                onClick={handleOpenFriendLobby}
+              >
+                <div className="cc-friend-avatar invite">
+                  <IconFriendsDual size={30} />
+                </div>
+                <div className="cc-friend-name">Do‘st taklif</div>
+                <div className="cc-friend-status">Havola / Kod</div>
+                <span className="cc-challenge-pill">Taklif qilish</span>
+              </button>
+
+              {savedGames.slice(0, 5).map((rec) => (
+                <button
+                  key={rec.id}
+                  className="cc-friend-card cc-dark-card"
+                  onClick={() => openSavedGameReview(rec, 'home')}
+                >
+                  <div className={`cc-friend-avatar ${rec.outcome}`}>
+                    {rec.mode === 'bot' ? (
+                      <IconChessBot size={30} />
+                    ) : (
+                      <img src="/learn/knight-3d.png" alt="" className="cc-friend-piece" />
+                    )}
+                  </div>
+                  <div className="cc-friend-name">{rec.opponentName}</div>
+                  <div className="cc-friend-status">
+                    {rec.outcome === 'win' && <IconTrophyGold size={12} />}
+                    <span>
+                      {rec.outcome === 'win'
+                        ? 'G‘alaba'
+                        : rec.outcome === 'loss'
+                        ? 'Mag‘lubiyat'
+                        : 'Durang'}{' '}
+                      • {rec.timeLabel}
+                    </span>
+                  </div>
+                  <span className="cc-challenge-pill review">Tahlil ›</span>
+                </button>
+              ))}
+
+              {savedGames.length === 0 &&
+                DIFFICULTY_LABELS.slice(0, 3).map((bot, idx) => (
+                  <button
+                    key={bot.id}
+                    className="cc-friend-card cc-dark-card"
+                    onClick={() => {
+                      setBotLevel(bot.id);
+                      setGameMode('bot');
+                      setPlayerBotColor('w');
+                      resetGame(selectedTimePreset, 'play');
+                    }}
+                  >
+                    <div className="cc-friend-avatar">
+                      <img
+                        src={
+                          idx === 0
+                            ? '/learn/pawn-3d.png'
+                            : idx === 1
+                            ? '/learn/knight-3d.png'
+                            : '/learn/queen-3d.png'
+                        }
+                        alt=""
+                        className="cc-friend-piece"
+                      />
+                    </div>
+                    <div className="cc-friend-name">{bot.name}</div>
+                    <div className="cc-friend-status">{bot.elo} ELO</div>
+                    <span className="cc-challenge-pill">O‘ynash</span>
+                  </button>
+                ))}
+            </div>
+          </div>
+
+          {/* 5. CHESS.COM BIG GREEN PLAY BUTTON (cleanly above bottom nav!) */}
+          <button
+            className="btn-primary big-green cc-play-cta"
+            onClick={() => setShowPlaySheet(true)}
+          >
+            <IconPlayTriangle size={17} />
+            <span>O‘ynash</span>
+          </button>
         </div>
+      )}
+
+      {/* ==================== 1.5 KUNLIK MASALA (DAILY PUZZLE) ==================== */}
+      {screen === 'daily_puzzle' && (
+        <DailyPuzzleView
+          homeProfile={homeProfile}
+          onHomeProfileChange={(hp) => setHomeProfile(hp)}
+          onBackHome={() => setScreen('home')}
+          onOpenPuzzles={() => setScreen('puzzles')}
+          onAnalyzePgn={(pgn, title) => {
+            setReviewContext({
+              pgn,
+              whiteName: 'Oqlar',
+              blackName: 'Qoralar',
+              winnerTitle: title,
+              returnTo: 'daily_puzzle',
+            });
+            setScreen('review');
+          }}
+        />
       )}
 
       {/* ==================== 2. BOT SOZLAMALARI ==================== */}
@@ -1548,60 +2004,194 @@ export default function App() {
         </div>
       )}
 
-      {/* ==================== 3. DO'ST BILAN O'YNASH (XONA) ==================== */}
-      {screen === 'friend_setup' && (
-        <div className="setup-screen">
-          <div className="card glass-panel">
-            <div className="card-title">🤝 YANGI XONA YARATISH</div>
-            <div className="room-code-box">
-              <div>
-                <small className="room-code-label">Xona kodi</small>
-                <div className="room-code-val">{roomId}</div>
-              </div>
-              <span className={`room-status-pill ${opponentJoined ? 'online' : ''}`}>
-                {opponentJoined ? '✅ Raqib ulandi' : '⏳ Kutilmoqda'}
-              </span>
+      {/* ==================== 2.5 MURABBIY BILAN O'YNASH (PLAY COACH SETUP) ==================== */}
+      {screen === 'coach_setup' && (
+        <div className="setup-screen coach-setup-screen">
+          <div className="coach-row">
+            <div className="coach-avatar-img-wrap">
+              <img src="/learn/coach.png" alt="Murabbiy" className="coach-avatar-img" />
             </div>
-
-            <button className="btn-invite" onClick={handleInviteFriend}>
-              {copiedNotice
-                ? '✅ Havola nusxalandi!'
-                : '🔗 Do‘stga Telegram havola yuborish'}
-            </button>
-
-            <button
-              className="btn-primary big-green"
-              style={{ marginTop: 8 }}
-              onClick={() => setScreen('play')}
-            >
-              ♟ Xonaga kirish (Taxtani ochish)
-            </button>
+            <div className="coach-bubble cc-white-bubble">
+              <div className="coach-text">
+                Bugun shaxmat mahoratingizni oshirish uchun ajoyib kun! Keling, birga o‘yin boshlaymiz.
+              </div>
+            </div>
           </div>
 
-          <div className="card glass-panel">
-            <div className="card-title">🔑 KOD ORQALI QO‘SHILISH</div>
-            <div className="join-row">
-              <input
-                type="text"
-                className="glass-input"
-                placeholder="Do‘stingiz yuborgan kod..."
-                value={joinCodeInput}
-                onChange={(e) => setJoinCodeInput(e.target.value)}
-              />
-              <button className="btn-join-code" onClick={handleJoinByCode}>
-                Kirish
+          <div
+            className="board-glass-frame"
+            style={{ width: boardSize + 8, height: boardSize + 8, margin: '0 auto' }}
+          >
+            <Chessboard
+              boardWidth={boardSize}
+              position={new Chess().fen()}
+              boardOrientation={colorChoice === 'b' ? 'black' : 'white'}
+              arePiecesDraggable={false}
+              customDarkSquareStyle={darkSquareStyle}
+              customLightSquareStyle={lightSquareStyle}
+              customPieces={customPieces}
+            />
+          </div>
+
+          <div className="coach-setup-controls">
+            <select
+              className="coach-level-select"
+              value={botLevel}
+              onChange={(e) => setBotLevel(e.target.value as BotDifficulty)}
+            >
+              {DIFFICULTY_LABELS.map((lvl) => (
+                <option key={lvl.id} value={lvl.id}>
+                  {lvl.name} ({lvl.elo} ELO)
+                </option>
+              ))}
+            </select>
+
+            <div className="coach-color-btns">
+              <button
+                className={colorChoice === 'w' ? 'active' : ''}
+                onClick={() => setColorChoice('w')}
+                title="Oqlar"
+              >
+                ♔
+              </button>
+              <button
+                className={colorChoice === 'random' ? 'active' : ''}
+                onClick={() => setColorChoice('random')}
+                title="Tasodifiy"
+              >
+                ?
+              </button>
+              <button
+                className={colorChoice === 'b' ? 'active' : ''}
+                onClick={() => setColorChoice('b')}
+                title="Qoralar"
+              >
+                ♚
               </button>
             </div>
           </div>
 
-          {renderTimeSelector()}
+          <button
+            className="btn-primary big-green cc-play-cta"
+            onClick={handleStartCoachMatch}
+          >
+            <IconPlayTriangle size={17} />
+            <span>O‘ynash (Play Coach)</span>
+          </button>
         </div>
+      )}
+
+      {/* ==================== 3. DO'STLAR (CHESS.COM FRIENDS) ==================== */}
+      {screen === 'friend_setup' && (
+        <FriendsView
+          tgUserId={tgUserId}
+          tgUserName={tgUserName}
+          roomId={roomId}
+          opponentJoined={opponentJoined}
+          copiedNotice={copiedNotice}
+          selectedTimeLabel={selectedTimePreset.label}
+          onInviteLink={() => handleInviteFriend()}
+          onJoinCode={(code) => {
+            const cleaned = code
+              .trim()
+              .replace(/.*start=/i, '')
+              .replace(/.*room=/i, '')
+              .replace(/[^a-zA-Z0-9_-]/g, '');
+            if (cleaned.length < 3) {
+              showToast('To‘g‘ri xona kodini kiriting');
+              return;
+            }
+            setGameMode('friend');
+            setRoomId(cleaned);
+            resetGame(selectedTimePreset, 'play');
+          }}
+          onOpenRoomBoard={() => setScreen('play')}
+          onChallengeFriend={async (
+            friend: FriendItem,
+            _color,
+            timeId,
+            variant: GameVariant,
+            startFen: string
+          ) => {
+            const freshRoom = generateRoomCode();
+            const preset = TIME_PRESETS.find((t) => t.id === timeId) || selectedTimePreset;
+            setTimePresetId(preset.id);
+            setGameMode('friend');
+            setRoomId(freshRoom);
+            resetGame(preset, 'play', startFen);
+
+            if (startFen) {
+              fetch('/api/room/meta', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  room_id: freshRoom,
+                  start_fen: startFen,
+                  variant,
+                }),
+              }).catch(() => {});
+            }
+
+            const targetTag = friend.username ? `@${friend.username}` : friend.name;
+            const variantLabel =
+              variant === 'chess960'
+                ? 'Chess960'
+                : variant === 'odds'
+                ? 'Balanced / Odds'
+                : 'Standard';
+            const groupLabel =
+              preset.group !== 'none'
+                ? `${preset.group.charAt(0).toUpperCase()}${preset.group.slice(1)}`
+                : '';
+            const detailText = `${preset.label}${groupLabel ? ` (${groupLabel})` : ''} • ${variantLabel}`;
+
+            playNotifySound();
+            try {
+              const res = await fetch('/api/friends/challenge', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  friend_tg_id: friend.tg_id,
+                  friend_username: friend.username,
+                  friend_name: friend.name,
+                  room_id: freshRoom,
+                  sender_name: tgUserName,
+                  sender_username: tgUsername,
+                  time_label: preset.label,
+                  time_group: preset.group,
+                  variant,
+                  start_fen: startFen,
+                }),
+              });
+              const d = await res.json();
+              if (d.notified) {
+                setChallengeBanner({
+                  title: `${targetTag} ga xabar yuborildi!`,
+                  detail: `${detailText} • Raqib kirishi kutilmoqda`,
+                  notified: true,
+                  roomCode: freshRoom,
+                });
+                return;
+              }
+            } catch {
+              // handled below
+            }
+            setChallengeBanner({
+              title: `${targetTag} hali botga kirmagan`,
+              detail: `${detailText} • Havolani Telegram’da yuboring`,
+              notified: false,
+              roomCode: freshRoom,
+            });
+          }}
+          onShowToast={showToast}
+        />
       )}
 
       {/* ==================== 3.5 PUZZLES & PUZZLE RUSH ==================== */}
       {screen === 'puzzles' && (
         <PuzzlesView
           onProfileChange={(p) => setPuzzleProfile(p)}
+          onOpenDailyPuzzle={() => setScreen('daily_puzzle')}
           onAnalyzePgn={(pgn, title) => {
             setReviewContext({
               pgn,
@@ -1618,91 +2208,60 @@ export default function App() {
       {/* ==================== 3.8 TA'LIM (LEARN & 52 OPENINGS) ==================== */}
       {screen === 'learn' && (
         <LearnView
-          onPlayCoach={() => {
-            setGameMode('bot');
-            setBotLevel('medium');
-            setLiveEvalEnabled(true);
-            resetGame(selectedTimePreset, 'play');
-          }}
+          onPlayCoach={() => setScreen('coach_setup')}
           onProgressChange={(lp) => setLearnProgress(lp)}
         />
       )}
 
-      {/* ==================== 4. O'YINLAR TARIXI ==================== */}
-      {screen === 'history' && (
-        <div className="setup-screen">
-          <div className="card glass-panel">
-            <div className="section-head">
-              <span className="card-title" style={{ margin: 0 }}>
-                📜 O‘YINLAR TARIXI ({savedGames.length})
-              </span>
-              {savedGames.length > 0 && (
-                <button
-                  className="link-btn danger"
-                  onClick={() => {
-                    setSavedGames(clearGameHistory());
-                    showToast('Tarix tozalandi');
-                  }}
-                >
-                  Tozalash
-                </button>
-              )}
-            </div>
+      {/* ==================== 4. PROFIL VA O'YINLAR TARIXI ==================== */}
+      {(screen === 'profile' || screen === 'history') && (
+        <ProfileView
+          tgUserId={tgUserId}
+          tgUserName={tgUserName}
+          tgUsername={tgUsername}
+          userPhotoUrl={resolvedUserPhoto}
+          homeProfile={homeProfile}
+          puzzleProfile={puzzleProfile}
+          savedGames={savedGames}
+          onOpenFriends={handleOpenFriendLobby}
+          onOpenThemes={() => setScreen('themes')}
+          onOpenPuzzles={() => setScreen('puzzles')}
+          onOpenBotSetup={(tid) => {
+            if (tid) setTimePresetId(tid);
+            setScreen('bot_setup');
+          }}
+          onReviewGame={(rec) => openSavedGameReview(rec, 'profile')}
+          onDeleteGame={(id) => setSavedGames(deleteGameFromHistory(id))}
+          onClearHistory={() => {
+            setSavedGames(clearGameHistory());
+            showToast('Tarix tozalandi');
+          }}
+          onAddFriendFromHistory={async (name) => {
+            if (!tgUserId) {
+              showToast('Telegram orqali kirilganda ishlaydi');
+              return;
+            }
+            try {
+              await fetch('/api/friends/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  tg_id: tgUserId,
+                  name,
+                  sender_name: tgUserName,
+                }),
+              });
+              showToast(`${name} do‘stlarga qo‘shildi!`);
+            } catch {
+              showToast('Xato yuz berdi');
+            }
+          }}
+        />
+      )}
 
-            {savedGames.length === 0 ? (
-              <div className="empty-history">
-                <div className="empty-icon">♟</div>
-                <p>Hali yakunlangan o‘yinlar yo‘q.</p>
-                <button
-                  className="btn-primary"
-                  onClick={() => setScreen('bot_setup')}
-                >
-                  🤖 Birinchi o‘yinni boshlash
-                </button>
-              </div>
-            ) : (
-              <div className="history-list">
-                {savedGames.map((rec) => (
-                  <div key={rec.id} className="history-row-wrap">
-                    <button
-                      className="history-item"
-                      onClick={() => openSavedGameReview(rec, 'history')}
-                    >
-                      <div className={`outcome-dot ${rec.outcome}`}>
-                        {rec.outcome === 'win'
-                          ? 'W'
-                          : rec.outcome === 'loss'
-                          ? 'L'
-                          : 'D'}
-                      </div>
-                      <div className="history-info">
-                        <div className="history-opp">
-                          <span>
-                            {rec.mode === 'bot' ? '🤖' : '🤝'} {rec.opponentName}
-                          </span>
-                          <span className="history-date">
-                            {formatShortDate(rec.dateIso)}
-                          </span>
-                        </div>
-                        <div className="history-sub">
-                          {rec.reason} • {rec.movesCount} yurish • {rec.timeLabel}
-                        </div>
-                      </div>
-                      <span className="review-tag">Review ›</span>
-                    </button>
-                    <button
-                      className="history-del-btn"
-                      onClick={() => setSavedGames(deleteGameFromHistory(rec.id))}
-                      title="O‘chirish"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+      {/* ==================== 4.5 MAVZULAR (CHESS.COM THEMES) ==================== */}
+      {screen === 'themes' && (
+        <ThemesView onShowToast={showToast} />
       )}
 
       {/* ==================== 5. O'YIN EKRANI (PLAY) ==================== */}
@@ -1717,12 +2276,24 @@ export default function App() {
           {gameMode === 'friend' && !opponentJoined && (
             <div className="mini-invite-row glass-panel">
               <span>Xona: {roomId}</span>
-              <button className="mini-invite-btn" onClick={handleInviteFriend}>
+              <button className="mini-invite-btn" onClick={() => handleInviteFriend()}>
                 {copiedNotice ? '✅ Nusxalandi' : '🤝 Havola yuborish'}
               </button>
             </div>
           )}
 
+          {gameMode === 'coach' && (
+            <div className="coach-row play-coach-row">
+              <div className="coach-avatar-img-wrap">
+                <img src="/learn/coach.png" alt="Murabbiy" className="coach-avatar-img" />
+              </div>
+              <div className="coach-bubble cc-white-bubble">
+                <div className="coach-text">{coachLiveMsg}</div>
+              </div>
+            </div>
+          )}
+
+          {gameMode !== 'coach' && (
           <div className="player-bar">
             <div className="player-bar-left">
               <div className="mini-avatar">
@@ -1742,6 +2313,8 @@ export default function App() {
             )}
           </div>
 
+          )}
+
           <BoardOverlayContext.Provider value={overlayState}>
             <div
               className="board-glass-frame"
@@ -1754,8 +2327,9 @@ export default function App() {
                 arePiecesDraggable={!isViewingHistory && gameResult === null}
                 onPieceDrop={onDrop}
                 onSquareClick={onSquareClick}
-                customDarkSquareStyle={{ backgroundColor: '#769656' }}
-                customLightSquareStyle={{ backgroundColor: '#eeeed2' }}
+                customDarkSquareStyle={darkSquareStyle}
+                customLightSquareStyle={lightSquareStyle}
+              customPieces={customPieces}
                 customSquareStyles={customSquareStyles}
                 customArrows={isViewingHistory ? [] : hintArrow}
                 customSquare={CustomLiveSquare as any}
@@ -1843,7 +2417,7 @@ export default function App() {
             }`}
           >
             <button className="dock-btn" onClick={() => setScreen('home')}>
-              <span>🏠</span>
+              <IconNavHome size={20} />
               <small>Menyu</small>
             </button>
             <button
@@ -1851,17 +2425,17 @@ export default function App() {
               onClick={() => setShowResignDrawModal(true)}
               disabled={gameResult !== null}
             >
-              <span>🏳</span>
+              <IconResignFlag size={20} />
               <small>Taslim</small>
             </button>
-            {gameMode === 'bot' && (
+            {gameMode !== 'friend' && (
               <>
                 <button
                   className="dock-btn"
                   onClick={handleHint}
                   disabled={!canPlayerMoveNow()}
                 >
-                  <span>💡</span>
+                  <IconHintBulb size={20} />
                   <small>Hint</small>
                 </button>
                 <button
@@ -1873,7 +2447,7 @@ export default function App() {
                     isBotThinking
                   }
                 >
-                  <span>↩</span>
+                  <IconUndoArrow size={20} />
                   <small>Undo</small>
                 </button>
               </>
@@ -1919,45 +2493,108 @@ export default function App() {
         />
       )}
 
-      {/* PASTKI NAVIGATSIYA PANELI (Chess.com uslubida: Bosh, Puzzles, Ta'lim, Do'st, Tarix) */}
+      {/* PASTKI NAVIGATSIYA PANELI (Chess.com monoxrom SVG ikonkalari) */}
       {isLobbyScreen && (
-        <nav className="lobby-nav lobby-nav-5 glass-panel">
+        <nav className="lobby-nav lobby-nav-5 cc-bottom-nav">
           <button
-            className={`lobby-nav-btn ${screen === 'home' ? 'active' : ''}`}
+            className={`lobby-nav-btn cc-nav-btn ${screen === 'home' ? 'active' : ''}`}
             onClick={() => setScreen('home')}
           >
-            <span>🏠</span>
+            <IconNavHome size={22} />
             <small>Bosh</small>
           </button>
           <button
-            className={`lobby-nav-btn ${screen === 'puzzles' ? 'active' : ''}`}
+            className={`lobby-nav-btn cc-nav-btn ${screen === 'puzzles' ? 'active' : ''}`}
             onClick={() => setScreen('puzzles')}
           >
-            <span>🧩</span>
+            <IconNavPuzzles size={22} />
             <small>Puzzles</small>
           </button>
           <button
-            className={`lobby-nav-btn ${screen === 'learn' ? 'active' : ''}`}
+            className={`lobby-nav-btn cc-nav-btn ${screen === 'learn' ? 'active' : ''}`}
             onClick={() => setScreen('learn')}
           >
-            <span>🎓</span>
+            <IconNavLearn size={22} />
             <small>Ta&apos;lim</small>
           </button>
           <button
-            className={`lobby-nav-btn ${screen === 'friend_setup' ? 'active' : ''}`}
+            className={`lobby-nav-btn cc-nav-btn ${screen === 'friend_setup' ? 'active' : ''}`}
             onClick={handleOpenFriendLobby}
           >
-            <span>🤝</span>
+            <IconNavFriends size={22} />
             <small>Do‘st</small>
           </button>
           <button
-            className={`lobby-nav-btn ${screen === 'history' ? 'active' : ''}`}
-            onClick={() => setScreen('history')}
+            className={`lobby-nav-btn cc-nav-btn ${
+              screen === 'profile' || screen === 'themes' || screen === 'history' ? 'active' : ''
+            }`}
+            onClick={() => setScreen('profile')}
           >
-            <span>📜</span>
-            <small>Tarix</small>
+            <IconNavProfile size={22} />
+            <small>Profil</small>
           </button>
         </nav>
+      )}
+
+      {/* O'YNASH TANLOV OYNASI (CHESS.COM PLAY SHEET) */}
+      {showPlaySheet && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setShowPlaySheet(false)}
+        >
+          <div
+            className="result-modal glass-panel play-sheet-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="modal-heading">♟ Qanday o‘ynaymiz?</h3>
+            <div className="modal-stack">
+              <button
+                className="btn-primary big-green"
+                onClick={() => {
+                  setShowPlaySheet(false);
+                  setGameMode('bot');
+                  setPlayerBotColor('w');
+                  resetGame(selectedTimePreset, 'play');
+                }}
+              >
+                ⚡ Tezkor o‘yin ({currentBotMeta.name} • {selectedTimePreset.label})
+              </button>
+              <button
+                className="btn-glass-accent"
+                onClick={() => {
+                  setShowPlaySheet(false);
+                  setScreen('coach_setup');
+                }}
+              >
+                🧑‍🏫 Murabbiy bilan o‘ynash (Play Coach)
+              </button>
+              <button
+                className="btn-glass-accent"
+                onClick={() => {
+                  setShowPlaySheet(false);
+                  setScreen('bot_setup');
+                }}
+              >
+                🤖 Bot darajasi va vaqt tanlash
+              </button>
+              <button
+                className="btn-glass-accent"
+                onClick={() => {
+                  setShowPlaySheet(false);
+                  handleOpenFriendLobby();
+                }}
+              >
+                🤝 Do‘st bilan onlayn o‘ynash
+              </button>
+              <button
+                className="btn-secondary"
+                onClick={() => setShowPlaySheet(false)}
+              >
+                Yopish
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* TASLIM / DURANG MODALI */}

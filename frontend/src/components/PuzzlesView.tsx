@@ -24,9 +24,73 @@ import {
   loadPuzzleProfile,
   savePuzzleProfile,
 } from '../utils/puzzleStorage';
+import {
+  IconBlitz,
+  IconCloseX,
+  IconCustomBook,
+  IconDailyCalendar,
+  IconLevelBadge,
+  IconMenuList,
+  IconPlayTriangle,
+  IconPuzzleRush,
+  IconPuzzleShield,
+  IconRapid,
+  IconShieldSurvival,
+  IconHintBulb,
+  IconPlayTriangle as _IconPT,
+  IconStreakFlame,
+} from './ChessIcons';
+import { getPuzzleCoachGoal } from '../utils/coachCommentary';
+import { useChessTheme } from '../utils/themeManager';
+import { playSoundForMove, playSuccessSound, playWrongSound } from '../utils/chessSounds';
 
-type PuzzlePlayMode = 'lobby' | 'rated' | 'tier' | 'rush';
+type PuzzlePlayMode =
+  | 'roadmap'
+  | 'rush_setup'
+  | 'custom_setup'
+  | 'rated'
+  | 'tier'
+  | 'rush';
 type RushVariant = '3min' | '5min' | 'survival';
+
+interface PuzzleRoadmapNode {
+  level: number;
+  title: string;
+  minElo: number;
+  maxElo: number;
+  coachTip: string;
+}
+
+const PUZZLE_ROADMAP_NODES: PuzzleRoadmapNode[] = [
+  { level: 1, title: 'Ilk taktikalar', minElo: 200, maxElo: 450, coachTip: 'Masala yechish kunini hech qachon o‘tkazib yubormang!' },
+  { level: 2, title: '1 yurishda mat', minElo: 350, maxElo: 550, coachTip: 'Har bir yurishdan oldin Shohga shoh berish yo‘llarini ko‘ring.' },
+  { level: 3, title: 'Bepul figuralar', minElo: 450, maxElo: 650, coachTip: 'Himoyasiz qolgan raqib figuralarini darhol payqashni o‘rganing.' },
+  { level: 4, title: 'Orqa qator zarbasi', minElo: 550, maxElo: 750, coachTip: '8-qatordagi zaif shohni Ruh va Farzin bilan nishonga oling.' },
+  { level: 5, title: 'Ot vilkalari', minElo: 650, maxElo: 850, coachTip: 'Ot bilan bir yurishda ikki qimmat figuraga zarba bering!' },
+  { level: 6, title: 'Bog‘lash asoslari', minElo: 750, maxElo: 950, coachTip: 'Bog‘langan figuraga yana bir hujumchi qo‘shib uni yuting.' },
+  { level: 7, title: '2 yurishda mat', minElo: 850, maxElo: 1050, coachTip: 'Ajoyib temp! Majburiy shohlar zanjirini oldindan hisoblang.' },
+  { level: 8, title: 'Shashka zarbalari', minElo: 950, maxElo: 1150, coachTip: 'Shohni qochirib, orqadagi Ruh yoki Farzinni qo‘lga kiriting.' },
+  { level: 9, title: 'Ochiq hujumlar', minElo: 1050, maxElo: 1250, coachTip: 'Oldingi figurani siljitib, orqadagi Fil/Ruh yo‘lini oching.' },
+  { level: 10, title: 'Himoyachini uzish', minElo: 1150, maxElo: 1350, coachTip: 'Muhim katakni qo‘riqlayotgan figurani chalg‘iting!' },
+  { level: 11, title: 'Shoh qanoti hujumi', minElo: 1250, maxElo: 1450, coachTip: 'h7 va g7 kataklariga kombinatsion hujumlar uyushtiring.' },
+  { level: 12, title: 'Bo‘g‘ma va klassik matlar', minElo: 1350, maxElo: 1550, coachTip: 'Farzin qurboni bilan klassik mat naqshlarini mustahkamlang.' },
+  { level: 13, title: 'Oraliq yurishlar', minElo: 1450, maxElo: 1650, coachTip: 'Qayta urishdan oldin kuchli shoh yoki tahdid bor-yo‘qligini tekshiring.' },
+  { level: 14, title: 'Qopqondagi figuralar', minElo: 1550, maxElo: 1750, coachTip: 'Raqib figurasining barcha qochish kataklarini yoping.' },
+  { level: 15, title: '3 yurishda mat', minElo: 1650, maxElo: 1850, coachTip: 'Chuqur hisob-kitob: har bir raqib javobini ko‘rib chiqing.' },
+  { level: 16, title: 'Sifat va figura qurboni', minElo: 1750, maxElo: 1950, coachTip: 'Tashabbus va mat uchun material qurbon qilishdan qo‘rqmang.' },
+  { level: 17, title: 'Endshpil aniqligi', minElo: 1850, maxElo: 2100, coachTip: 'Piyoda poygasida bitta temp ham o‘yinni hal qiladi.' },
+  { level: 18, title: 'Sokin zarbalar', minElo: 1950, maxElo: 2250, coachTip: 'Shoh bermasdan raqibni chorasiz qoldiruvchi yurishlarni toping.' },
+  { level: 19, title: 'Master kombinatsiyalari', minElo: 2050, maxElo: 2450, coachTip: '2000+ darajadagi chuqur ko‘p yurishli taktikalar!' },
+  { level: 20, title: 'Grandmaster cho‘qqisi', minElo: 2200, maxElo: 3000, coachTip: 'Eng kuchli Lichess taktikalari — haqiqiy chempion sinovi!' },
+];
+
+const PUZZLE_DECOR_PIECES = [
+  '/learn/rook-3d.png',
+  '/learn/knight-3d.png',
+  '/learn/king-3d.png',
+  '/learn/bishop-3d.png',
+  '/learn/queen-3d.png',
+];
 
 const ALL_ELO_TIER: EloTier = {
   id: 'all_elo',
@@ -36,7 +100,7 @@ const ALL_ELO_TIER: EloTier = {
   minElo: 200,
   maxElo: 3000,
   color: '#38bdf8',
-  icon: '🌐',
+  icon: '',
 };
 
 interface PuzzleOverlayState {
@@ -84,14 +148,37 @@ function formatTimer(sec: number): string {
 interface PuzzlesViewProps {
   onProfileChange?: (profile: PuzzleProfile) => void;
   onAnalyzePgn?: (pgn: string, title: string) => void;
+  onOpenDailyPuzzle?: () => void;
 }
 
 export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
   onProfileChange,
   onAnalyzePgn,
+  onOpenDailyPuzzle,
 }) => {
   const [profile, setProfile] = useState<PuzzleProfile>(() => loadPuzzleProfile());
-  const [mode, setMode] = useState<PuzzlePlayMode>('lobby');
+  const { darkSquareStyle, lightSquareStyle, customPieces } = useChessTheme();
+  const [mode, setMode] = useState<PuzzlePlayMode>('roadmap');
+  const [menuOpen, setMenuOpen] = useState<boolean>(false);
+
+  const currentLevel = useMemo(
+    () => Math.min(20, Math.floor(profile.solvedCount / 5) + 1),
+    [profile.solvedCount]
+  );
+  const solvedInCurrentLevel = profile.solvedCount % 5;
+  const xpBarPct =
+    currentLevel >= 20 ? 100 : Math.round((solvedInCurrentLevel / 5) * 100);
+
+  const [focusedLevel, setFocusedLevel] = useState<number>(currentLevel);
+  const focusedNode = useMemo(
+    () =>
+      PUZZLE_ROADMAP_NODES.find((n) => n.level === focusedLevel) ||
+      PUZZLE_ROADMAP_NODES[currentLevel - 1],
+    [focusedLevel, currentLevel]
+  );
+
+  const activeNodeRef = useRef<HTMLDivElement | null>(null);
+
   const [selectedTier, setSelectedTier] = useState<EloTier>(ELO_TIERS[1]);
   const [selectedTheme, setSelectedTheme] = useState<PuzzleThemeFilter>(PUZZLE_THEMES[0]);
   const [rushVariant, setRushVariant] = useState<RushVariant>('3min');
@@ -163,6 +250,19 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     return () => clearScheduled();
   }, [clearScheduled]);
 
+  // Smoothly scroll the active puzzle level into center view when opening roadmap
+  useEffect(() => {
+    if (mode === 'roadmap' && activeNodeRef.current) {
+      const id = window.setTimeout(() => {
+        activeNodeRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      }, 120);
+      return () => window.clearTimeout(id);
+    }
+  }, [mode]);
+
   const updateProfile = useCallback(
     (updater: (prev: PuzzleProfile) => PuzzleProfile) => {
       setProfile((prev) => {
@@ -174,7 +274,7 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     [onProfileChange]
   );
 
-  const currentPuzzle = queue[queueIdx] || null;
+  const currentPuzzle: PuzzleItem | undefined = queue[queueIdx];
   const currentMoves = useMemo(
     () => (currentPuzzle ? currentPuzzle.moves.trim().split(/\s+/) : []),
     [currentPuzzle]
@@ -201,11 +301,7 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
       setHintStep(0);
       setHintSquare(null);
       setHintArrow([]);
-      setFeedbackMsg(
-        solverColor === 'w'
-          ? '⬜ Oqlar uchun eng kuchli yurishni toping'
-          : '⬛ Qoralar uchun eng kuchli yurishni toping'
-      );
+      setFeedbackMsg(getPuzzleCoachGoal(item, solverColor));
 
       if (setupUci && setupUci.length >= 4) {
         schedule(() => {
@@ -220,50 +316,46 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
             setMoveIndex(1);
             setPuzzleState('playing');
           } catch {
+            setMoveIndex(1);
             setPuzzleState('playing');
           }
-        }, 360);
+        }, 380);
       } else {
+        setMoveIndex(0);
         setPuzzleState('playing');
       }
     },
     [clearScheduled, schedule]
   );
 
-  useEffect(() => {
-    if (mode !== 'lobby' && queue[queueIdx] && !rushEnded) {
-      loadPuzzleIntoBoard(queue[queueIdx]);
-    }
-  }, [mode, queue, queueIdx, rushEnded, loadPuzzleIntoBoard]);
-
-  const finishRushRun = useCallback(
-    (finalScore: number) => {
+  const finishRush = useCallback(
+    (finalScore: number, variant: RushVariant) => {
       clearScheduled();
       setRushEnded(true);
-      let isNewBest = false;
       updateProfile((prev) => {
         const next = { ...prev };
-        if (rushVariant === '3min' && finalScore > prev.bestRush3) {
+        let beat = false;
+        if (variant === '3min' && finalScore > prev.bestRush3) {
           next.bestRush3 = finalScore;
-          isNewBest = true;
-        } else if (rushVariant === '5min' && finalScore > prev.bestRush5) {
+          beat = true;
+        } else if (variant === '5min' && finalScore > prev.bestRush5) {
           next.bestRush5 = finalScore;
-          isNewBest = true;
-        } else if (rushVariant === 'survival' && finalScore > prev.bestSurvival) {
+          beat = true;
+        } else if (variant === 'survival' && finalScore > prev.bestSurvival) {
           next.bestSurvival = finalScore;
-          isNewBest = true;
+          beat = true;
         }
+        setRushNewRecord(beat);
         return next;
       });
-      setRushNewRecord(isNewBest);
     },
-    [clearScheduled, rushVariant, updateProfile]
+    [clearScheduled, updateProfile]
   );
 
   useEffect(() => {
     if (mode !== 'rush' || rushEnded || rushVariant === 'survival') return;
     if (rushTimeLeft <= 0) {
-      finishRushRun(rushScore);
+      finishRush(rushScore, rushVariant);
       return;
     }
     const id = window.setInterval(() => {
@@ -276,17 +368,17 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [mode, rushEnded, rushVariant, rushTimeLeft, rushScore, finishRushRun]);
+  }, [mode, rushEnded, rushVariant, rushTimeLeft, rushScore, finishRush]);
 
-  const fetchPuzzleBatch = useCallback(
+  const fetchPuzzlesBatch = useCallback(
     async (
       minElo: number,
       maxElo: number,
       excludeIds: string[],
-      themeTags: string[] = []
+      themeTags: string[]
     ): Promise<PuzzleItem[]> => {
       try {
-        const excludeParam = encodeURIComponent(excludeIds.slice(-80).join(','));
+        const excludeParam = encodeURIComponent(excludeIds.slice(-150).join(','));
         const themesParam = encodeURIComponent(themeTags.join(','));
         const res = await fetch(
           `/api/puzzles?min_elo=${minElo}&max_elo=${maxElo}&limit=15&exclude=${excludeParam}&themes=${themesParam}`
@@ -294,18 +386,18 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data.puzzles) && data.puzzles.length > 0) {
-            if (typeof data.totalInDb === 'number') {
+            if (typeof data.totalInDb === 'number' && data.totalInDb > 0) {
               setDbStats((prev) => ({
                 ...prev,
                 total: data.totalInDb,
-                source: 'sqlite',
+                source: data.source || 'sqlite',
               }));
             }
             return data.puzzles;
           }
         }
       } catch {
-        // Fallback below
+        // Fallback offline puzzles
       }
       return getFallbackPuzzles(minElo, maxElo, excludeIds, themeTags);
     },
@@ -313,152 +405,190 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
   );
 
   const startRatedMode = async () => {
+    setMenuOpen(false);
     setLoadingQueue(true);
-    setRushEnded(false);
-    const minElo = Math.max(200, profile.elo - 160);
-    const maxElo = Math.min(3000, profile.elo + 160);
-    const batch = await fetchPuzzleBatch(minElo, maxElo, profile.solvedIds, []);
-    setQueue(batch);
-    setQueueIdx(0);
     setMode('rated');
+    const minElo = Math.max(200, profile.elo - 200);
+    const maxElo = Math.min(2800, profile.elo + 220);
+    const items = await fetchPuzzlesBatch(minElo, maxElo, profile.solvedIds, []);
+    setQueue(items);
+    setQueueIdx(0);
     setLoadingQueue(false);
+    if (items[0]) loadPuzzleIntoBoard(items[0]);
   };
 
-  const startTierMode = async (tier: EloTier) => {
-    setLoadingQueue(true);
-    setRushEnded(false);
+  const startTierMode = async (tier: EloTier, themeOverride?: PuzzleThemeFilter) => {
+    setMenuOpen(false);
+    const activeTheme = themeOverride || selectedTheme;
     setSelectedTier(tier);
-    const batch = await fetchPuzzleBatch(
+    setLoadingQueue(true);
+    setMode('tier');
+    const items = await fetchPuzzlesBatch(
       tier.minElo,
       tier.maxElo,
       profile.solvedIds,
-      selectedTheme.tags
+      activeTheme.tags
     );
-    setQueue(batch);
+    setQueue(items);
     setQueueIdx(0);
-    setMode('tier');
     setLoadingQueue(false);
+    if (items[0]) loadPuzzleIntoBoard(items[0]);
+  };
+
+  const startRoadmapLevel = async (node: PuzzleRoadmapNode) => {
+    const customTier: EloTier = {
+      id: `lvl_${node.level}`,
+      label: `${node.minElo}–${node.maxElo}`,
+      name: `${node.level}-bosqich • ${node.title}`,
+      desc: node.coachTip,
+      minElo: node.minElo,
+      maxElo: node.maxElo,
+      color: '#38bdf8',
+      icon: '',
+    };
+    await startTierMode(customTier, PUZZLE_THEMES[0]);
   };
 
   const startRushMode = async (variant: RushVariant) => {
-    setLoadingQueue(true);
+    setMenuOpen(false);
     setRushVariant(variant);
     setRushScore(0);
     setRushStrikes(0);
-    setRushHistory([]);
     setRushEnded(false);
     setRushNewRecord(false);
-    setRushTimeLeft(variant === '3min' ? 180 : variant === '5min' ? 300 : 0);
+    setRushHistory([]);
+    setRushTimeLeft(variant === '3min' ? 180 : variant === '5min' ? 300 : 99999);
+    setLoadingQueue(true);
+    setMode('rush');
 
-    let batch: PuzzleItem[] = [];
+    let items: PuzzleItem[] = [];
     try {
       const res = await fetch('/api/puzzles/rush?limit=35');
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data.puzzles) && data.puzzles.length > 0) {
-          batch = data.puzzles;
+          items = data.puzzles;
         }
       }
     } catch {
-      // fallback
+      // ignore
     }
-    if (batch.length === 0) {
-      batch = getFallbackRushPuzzles();
+    if (items.length === 0) {
+      items = getFallbackRushPuzzles();
     }
-    setQueue(batch);
+
+    setQueue(items);
     setQueueIdx(0);
-    setMode('rush');
     setLoadingQueue(false);
+    if (items[0]) loadPuzzleIntoBoard(items[0]);
   };
 
-  const advanceToNextPuzzle = async () => {
-    if (queueIdx + 1 < queue.length) {
-      setQueueIdx((i) => i + 1);
+  const goToNextPuzzle = useCallback(async () => {
+    const nextIndex = queueIdx + 1;
+    if (nextIndex < queue.length) {
+      setQueueIdx(nextIndex);
+      loadPuzzleIntoBoard(queue[nextIndex]);
       return;
     }
+
     setLoadingQueue(true);
+    let more: PuzzleItem[] = [];
     if (mode === 'rated') {
-      const minElo = Math.max(200, profile.elo - 160);
-      const maxElo = Math.min(3000, profile.elo + 160);
-      const batch = await fetchPuzzleBatch(minElo, maxElo, profile.solvedIds, []);
-      setQueue(batch);
-      setQueueIdx(0);
+      more = await fetchPuzzlesBatch(
+        Math.max(200, profile.elo - 200),
+        Math.min(2800, profile.elo + 220),
+        profile.solvedIds,
+        []
+      );
     } else if (mode === 'tier') {
-      const batch = await fetchPuzzleBatch(
+      more = await fetchPuzzlesBatch(
         selectedTier.minElo,
         selectedTier.maxElo,
         profile.solvedIds,
         selectedTheme.tags
       );
-      setQueue(batch);
-      setQueueIdx(0);
     } else if (mode === 'rush') {
-      const batch = await fetchPuzzleBatch(1800, 3000, [], []);
-      setQueue(batch);
-      setQueueIdx(0);
+      more = getFallbackRushPuzzles();
     }
+
+    setQueue(more);
+    setQueueIdx(0);
     setLoadingQueue(false);
-  };
+    if (more[0]) loadPuzzleIntoBoard(more[0]);
+  }, [
+    queueIdx,
+    queue,
+    mode,
+    profile.elo,
+    profile.solvedIds,
+    selectedTier,
+    selectedTheme,
+    fetchPuzzlesBatch,
+    loadPuzzleIntoBoard,
+  ]);
 
-  const handlePuzzleSolved = (item: PuzzleItem) => {
-    setPuzzleState('solved');
-    setSelectedSq(null);
-    setLegalTargets([]);
-    setHintArrow([]);
-    setHintSquare(null);
+  const handlePuzzleComplete = useCallback(
+    (solvedCleanly: boolean, puzzle: PuzzleItem) => {
+      setPuzzleState('solved');
+      setSelectedSq(null);
+      setLegalTargets([]);
+      setHintArrow([]);
+      setHintSquare(null);
 
-    if (mode === 'rush') {
-      const nextScore = rushScore + 1;
-      setRushScore(nextScore);
-      setRushHistory((prev) => [...prev, 'ok']);
-      setFeedbackMsg(`🔥 +1 Ball! (${item.rating} ELO)`);
-      schedule(() => {
-        advanceToNextPuzzle();
-      }, 480);
-      return;
-    }
-
-    const cleanSolve = !madeMistakeOnCurrent;
-    let delta: number | null = null;
-
-    updateProfile((prev) => {
-      const solvedIds = prev.solvedIds.includes(item.id)
-        ? prev.solvedIds
-        : [...prev.solvedIds, item.id];
-
-      if (mode === 'rated') {
-        const res = calculateNewElo(prev.elo, item.rating, cleanSolve);
-        delta = cleanSolve ? res.delta : 0;
-        const nextStreak = cleanSolve ? prev.streak + 1 : 0;
-        return {
-          ...prev,
-          elo: cleanSolve ? res.newElo : prev.elo,
-          streak: nextStreak,
-          bestStreak: Math.max(prev.bestStreak, nextStreak),
-          solvedCount: prev.solvedCount + 1,
-          solvedIds,
-        };
+      if (mode === 'rush') {
+        const nextScore = rushScore + 1;
+        setRushScore(nextScore);
+        setRushHistory((prev) => [...prev, 'ok']);
+        setFeedbackMsg(`To‘g‘ri! Hisob: ${nextScore}`);
+        schedule(() => {
+          goToNextPuzzle();
+        }, 420);
+        return;
       }
 
-      const nextStreak = cleanSolve ? prev.streak + 1 : 0;
-      return {
-        ...prev,
-        streak: nextStreak,
-        bestStreak: Math.max(prev.bestStreak, nextStreak),
-        solvedCount: prev.solvedCount + 1,
-        solvedIds,
-      };
-    });
-
-    if (delta !== null && delta > 0) {
-      setEloDeltaBanner(delta);
-    }
-    setFeedbackMsg(
-      cleanSolve
-        ? `🎉 Ajoyib! Masala yechildi (${item.title})`
-        : `✅ Yechim topildi! Keyingi masalaga o‘ting.`
-    );
-  };
+      if (mode === 'rated') {
+        const { newElo, delta } = calculateNewElo(
+          profile.elo,
+          puzzle.rating,
+          solvedCleanly
+        );
+        setEloDeltaBanner(delta);
+        updateProfile((prev) => ({
+          ...prev,
+          elo: newElo,
+          solvedCount: prev.solvedCount + 1,
+          streak: solvedCleanly ? prev.streak + 1 : 0,
+          bestStreak: Math.max(
+            prev.bestStreak,
+            solvedCleanly ? prev.streak + 1 : prev.streak
+          ),
+          solvedIds: prev.solvedIds.includes(puzzle.id)
+            ? prev.solvedIds
+            : [...prev.solvedIds, puzzle.id].slice(-400),
+        }));
+        setFeedbackMsg(
+          solvedCleanly
+            ? `Ajoyib! Masala yechildi (${delta >= 0 ? `+${delta}` : delta} ELO)`
+            : 'Masala yechildi (xato bo‘lgani uchun reyting saqlandi)'
+        );
+      } else {
+        updateProfile((prev) => ({
+          ...prev,
+          solvedCount: prev.solvedCount + 1,
+          streak: solvedCleanly ? prev.streak + 1 : 0,
+          bestStreak: Math.max(
+            prev.bestStreak,
+            solvedCleanly ? prev.streak + 1 : prev.streak
+          ),
+          solvedIds: prev.solvedIds.includes(puzzle.id)
+            ? prev.solvedIds
+            : [...prev.solvedIds, puzzle.id].slice(-400),
+        }));
+        setFeedbackMsg('Ajoyib! Masala muvaffaqiyatli yechildi.');
+      }
+    },
+    [mode, rushScore, profile.elo, updateProfile, schedule, goToNextPuzzle]
+  );
 
   const tryPlayerMove = (from: Square, to: Square): boolean => {
     if (puzzleState !== 'playing' || !currentPuzzle || rushEnded) return false;
@@ -468,24 +598,24 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     if (!expectedUci) return false;
 
     const expectedPromo = expectedUci.length === 5 ? expectedUci[4] : 'q';
-    const testBoard = new Chess(chess.fen());
+    const nextBoard = new Chess(chess.fen());
 
-    let moveObj;
+    let playedMove;
     try {
-      moveObj = testBoard.move({ from, to, promotion: expectedPromo });
+      playedMove = nextBoard.move({ from, to, promotion: expectedPromo });
     } catch {
       return false;
     }
-    if (!moveObj) return false;
+    if (!playedMove) return false;
 
-    const playedUci = from + to + (moveObj.promotion ?? '');
+    const playedUci = from + to + (playedMove.promotion ?? '');
     const isExactMatch =
       playedUci === expectedUci ||
       (expectedUci.length === 4 && from + to === expectedUci);
-    const isAltMate = testBoard.isCheckmate();
+    const isAltMate = nextBoard.isCheckmate();
 
     if (isExactMatch || isAltMate) {
-      setChess(testBoard);
+      setChess(nextBoard);
       setLastMoveSq({ from, to });
       setOverlay({ statusSquare: to, statusKind: 'correct' });
       setSelectedSq(null);
@@ -496,12 +626,14 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
 
       const nextIdx = moveIndex + 1;
       if (isAltMate || nextIdx >= currentMoves.length) {
-        handlePuzzleSolved(currentPuzzle);
+        playSuccessSound();
+        handlePuzzleComplete(!madeMistakeOnCurrent, currentPuzzle);
       } else {
-        setFeedbackMsg('✅ To‘g‘ri yurish! Davom eting...');
+        playSoundForMove({ captured: playedMove.captured, san: playedMove.san, isCheck: nextBoard.inCheck() });
+        setFeedbackMsg('To‘g‘ri yurish! Davom eting...');
         const replyUci = currentMoves[nextIdx];
         schedule(() => {
-          const afterReply = new Chess(testBoard.fen());
+          const afterReply = new Chess(nextBoard.fen());
           const rFrom = replyUci.slice(0, 2) as Square;
           const rTo = replyUci.slice(2, 4) as Square;
           const rPromo = replyUci.length === 5 ? replyUci[4] : 'q';
@@ -512,13 +644,15 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
             setOverlay({});
             setMoveIndex(nextIdx + 1);
           } catch {
-            handlePuzzleSolved(currentPuzzle);
+            handlePuzzleComplete(!madeMistakeOnCurrent, currentPuzzle);
           }
-        }, 380);
+        }, 360);
       }
       return true;
     }
 
+    // Wrong move
+    playWrongSound();
     setOverlay({ statusSquare: to, statusKind: 'wrong' });
     setSelectedSq(null);
     setLegalTargets([]);
@@ -527,11 +661,17 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
       const nextStrikes = rushStrikes + 1;
       setRushStrikes(nextStrikes);
       setRushHistory((prev) => [...prev, 'err']);
-      setFeedbackMsg(`❌ Xato! (${nextStrikes}/3 xato)`);
+      setPuzzleState('failed');
+      setFeedbackMsg(`Xato! (${nextStrikes}/3 urinish)`);
+
       if (nextStrikes >= 3) {
-        schedule(() => finishRushRun(rushScore), 500);
+        schedule(() => {
+          finishRush(rushScore, rushVariant);
+        }, 650);
       } else {
-        schedule(() => advanceToNextPuzzle(), 550);
+        schedule(() => {
+          goToNextPuzzle();
+        }, 650);
       }
       return false;
     }
@@ -539,25 +679,34 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     if (!madeMistakeOnCurrent) {
       setMadeMistakeOnCurrent(true);
       if (mode === 'rated') {
-        const res = calculateNewElo(profile.elo, currentPuzzle.rating, false);
-        setEloDeltaBanner(res.delta);
+        const { newElo, delta } = calculateNewElo(
+          profile.elo,
+          currentPuzzle.rating,
+          false
+        );
+        setEloDeltaBanner(delta);
         updateProfile((prev) => ({
           ...prev,
-          elo: res.newElo,
+          elo: newElo,
           streak: 0,
         }));
       } else {
-        updateProfile((prev) => ({ ...prev, streak: 0 }));
+        updateProfile((prev) => ({
+          ...prev,
+          streak: 0,
+        }));
       }
     }
 
-    setFeedbackMsg('❌ Noto‘g‘ri yurish — qayta urinib ko‘ring yoki Hint bosing');
-    schedule(() => setOverlay({}), 650);
+    setFeedbackMsg('Noto‘g‘ri yurish — qayta urinib ko‘ring yoki Hint bosing.');
+    schedule(() => {
+      setOverlay({});
+    }, 650);
     return false;
   };
 
   const onSquareClick = (square: Square) => {
-    if (puzzleState !== 'playing' || chess.turn() !== playerColor) {
+    if (puzzleState !== 'playing' || rushEnded || chess.turn() !== playerColor) {
       setSelectedSq(null);
       setLegalTargets([]);
       return;
@@ -584,57 +733,68 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     }
   };
 
-  const handleHintClick = () => {
-    if (mode === 'rush' || puzzleState !== 'playing') return;
+  const handleHint = () => {
+    if (puzzleState !== 'playing' || mode === 'rush' || !currentPuzzle) return;
     const expectedUci = currentMoves[moveIndex];
     if (!expectedUci || expectedUci.length < 4) return;
+
     const from = expectedUci.slice(0, 2) as Square;
     const to = expectedUci.slice(2, 4) as Square;
 
     if (hintStep === 0) {
       setHintStep(1);
       setHintSquare(from);
-      setFeedbackMsg(`💡 Maslahat: ${from.toUpperCase()} katagidagi figurani yuring`);
+      setFeedbackMsg(`Maslahat: ${from.toUpperCase()} katagidagi figurani yuring.`);
     } else {
       setHintStep(2);
       setHintSquare(from);
       setHintArrow([[from, to, 'rgba(131, 204, 82, 0.92)']]);
-      setFeedbackMsg(`💡 Aniq yurish: ${from.toUpperCase()} → ${to.toUpperCase()}`);
+      setFeedbackMsg(`Aniq yurish: ${from.toUpperCase()} → ${to.toUpperCase()}`);
     }
   };
 
   const handleShowSolution = () => {
-    if (mode === 'rush' || !currentPuzzle || puzzleState !== 'playing') return;
+    if (puzzleState !== 'playing' || mode === 'rush' || !currentPuzzle) return;
     const expectedUci = currentMoves[moveIndex];
     if (!expectedUci || expectedUci.length < 4) return;
+
     if (!madeMistakeOnCurrent) {
       setMadeMistakeOnCurrent(true);
       if (mode === 'rated') {
-        const res = calculateNewElo(profile.elo, currentPuzzle.rating, false);
-        setEloDeltaBanner(res.delta);
-        updateProfile((prev) => ({ ...prev, elo: res.newElo, streak: 0 }));
+        const { newElo, delta } = calculateNewElo(
+          profile.elo,
+          currentPuzzle.rating,
+          false
+        );
+        setEloDeltaBanner(delta);
+        updateProfile((prev) => ({ ...prev, elo: newElo, streak: 0 }));
       }
     }
-    const from = expectedUci.slice(0, 2) as Square;
-    const to = expectedUci.slice(2, 4) as Square;
-    tryPlayerMove(from, to);
+
+    tryPlayerMove(
+      expectedUci.slice(0, 2) as Square,
+      expectedUci.slice(2, 4) as Square
+    );
   };
 
-  const handleOpenPuzzleAnalysis = () => {
+  const handleAnalyzePuzzle = () => {
     if (!currentPuzzle || !onAnalyzePgn) return;
     const sim = new Chess(currentPuzzle.fen);
-    for (const u of currentMoves) {
+    for (const uci of currentMoves) {
       try {
         sim.move({
-          from: u.slice(0, 2) as Square,
-          to: u.slice(2, 4) as Square,
-          promotion: u.length === 5 ? u[4] : 'q',
+          from: uci.slice(0, 2) as Square,
+          to: uci.slice(2, 4) as Square,
+          promotion: uci.length === 5 ? uci[4] : 'q',
         });
       } catch {
         break;
       }
     }
-    onAnalyzePgn(sim.pgn(), `${currentPuzzle.title} (${currentPuzzle.rating} ELO)`);
+    onAnalyzePgn(
+      sim.pgn(),
+      `Masala (${currentPuzzle.rating} ELO) • ${currentPuzzle.title}`
+    );
   };
 
   const customSquareStyles = useMemo(() => {
@@ -652,18 +812,18 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     if (selectedSq) {
       styles[selectedSq] = { backgroundColor: 'rgba(255, 235, 80, 0.65)' };
     }
-    for (const t of legalTargets) {
-      styles[t.to] = {
-        ...styles[t.to],
-        backgroundImage: t.isCapture
+    for (const target of legalTargets) {
+      styles[target.to] = {
+        ...styles[target.to],
+        backgroundImage: target.isCapture
           ? 'radial-gradient(circle, transparent 58%, rgba(0, 0, 0, 0.36) 60%, rgba(0, 0, 0, 0.36) 74%, transparent 76%)'
           : 'radial-gradient(circle, rgba(0, 0, 0, 0.28) 23%, transparent 25%)',
       };
     }
     if (chess.inCheck()) {
-      const kSq = findKingSquare(chess, chess.turn());
-      if (kSq) {
-        styles[kSq] = {
+      const kingSq = findKingSquare(chess, chess.turn());
+      if (kingSq) {
+        styles[kingSq] = {
           backgroundImage:
             'radial-gradient(circle, rgba(255, 45, 45, 0.96) 0%, rgba(215, 20, 20, 0.85) 56%, rgba(160, 0, 0, 0.45) 100%)',
         };
@@ -674,8 +834,303 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
 
   const boardSize = Math.min(364, window.innerWidth - 24);
 
-  // ==================== 1. PUZZLES LOBBY ====================
-  if (mode === 'lobby') {
+  // ==================== 1. CHESS.COM ISOMETRIC PUZZLES ROADMAP ====================
+  if (mode === 'roadmap') {
+    // Display 20 down to 1 so completed green tiles sit below and upcoming numbered tiles climb upward!
+    const reversedNodes = [...PUZZLE_ROADMAP_NODES].reverse();
+
+    return (
+      <div className="pz-roadmap-shell">
+        {/* Coach Bubble */}
+        <div className="coach-row">
+          <div className="coach-avatar-img-wrap">
+            <img src="/learn/coach.png" alt="Murabbiy" className="coach-avatar-img" />
+          </div>
+          <div className="coach-bubble">
+            <div className="coach-bubble-head">
+              <span className="coach-move-title">
+                {focusedNode.level}-bosqich • {focusedNode.title}
+              </span>
+              <span className="coach-eval-pill pos">
+                {focusedNode.minElo}–{focusedNode.maxElo}
+              </span>
+            </div>
+            <div className="coach-text">
+              {menuOpen
+                ? 'Quyidagi masala rejimlaridan birini tanlang:'
+                : focusedNode.coachTip}
+            </div>
+          </div>
+        </div>
+
+        {/* Deep Blue Isometric Crystal Roadmap */}
+        <div className="pz-iso-stage">
+          <div className="cc-ambient-facets pz-crystal-facets" />
+
+          <div className="pz-iso-track">
+            {reversedNodes.map((node, idx) => {
+              const isDone = node.level < currentLevel;
+              const isCurrent = node.level === currentLevel;
+              const isFocused = node.level === focusedLevel;
+
+              // Chess.com zig-zag stepping pattern
+              const pat = node.level % 4;
+              const colClass =
+                pat === 1
+                  ? 'col-left'
+                  : pat === 2
+                  ? 'col-center'
+                  : pat === 3
+                  ? 'col-right'
+                  : 'col-center';
+
+              const showDecor = node.level % 2 === 0 && !isCurrent;
+              const decorSide = pat === 2 ? 'decor-right' : 'decor-left';
+              const decorImg =
+                PUZZLE_DECOR_PIECES[node.level % PUZZLE_DECOR_PIECES.length];
+
+              return (
+                <div
+                  key={node.level}
+                  ref={isCurrent ? activeNodeRef : undefined}
+                  className="pz-iso-row"
+                >
+                  {showDecor && (
+                    <img
+                      src={decorImg}
+                      alt=""
+                      className={`pz-3d-decor ${decorSide}`}
+                      loading="lazy"
+                    />
+                  )}
+
+                  <div className={`iso-tile-slot ${colClass}`}>
+                    {isCurrent && (
+                      <div className="pz-current-pawn-wrap">
+                        <span className="pz-current-tag">{profile.elo}</span>
+                        <img
+                          src="/learn/pawn-3d.png"
+                          alt=""
+                          className="pz-current-pawn"
+                        />
+                      </div>
+                    )}
+
+                    <button
+                      className={`pz-iso-tile ${
+                        isDone ? 'done' : isCurrent ? 'current' : 'upcoming'
+                      } ${isFocused && !isCurrent ? 'focused' : ''}`}
+                      onClick={() => {
+                        if (focusedLevel === node.level) {
+                          startRoadmapLevel(node);
+                        } else {
+                          setFocusedLevel(node.level);
+                        }
+                      }}
+                      aria-label={`${node.level}-bosqich: ${node.title}`}
+                    >
+                      <span className="pz-tile-surface">
+                        {isDone ? (
+                          <span className="pz-tile-check">✓</span>
+                        ) : isCurrent ? null : (
+                          <span className="pz-tile-num">{node.level}</span>
+                        )}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Floating XP / ELO Progress Overlay (matches Chess.com yellow bar + level badge!) */}
+        <div className="pz-xp-dock">
+          <div className="pz-xp-top">
+            <div className="pz-xp-nums">
+              <strong className="pz-xp-elo">{profile.elo} ELO</strong>
+              <span className="pz-xp-streak">
+                <IconStreakFlame size={16} />
+                {profile.streak}
+              </span>
+            </div>
+            <span className="pz-db-pill">
+              {dbStats.source === 'sqlite'
+                ? `${dbStats.total.toLocaleString()} masala`
+                : `Zaxira (${dbStats.total})`}
+            </span>
+          </div>
+          <div className="pz-xp-bar-row">
+            <div className="pz-xp-track">
+              <div className="pz-xp-fill" style={{ width: `${Math.max(8, xpBarPct)}%` }} />
+            </div>
+            <IconLevelBadge
+              level={Math.min(20, currentLevel + 1)}
+              size={30}
+              className="pz-xp-badge"
+            />
+          </div>
+        </div>
+
+        {/* Backdrop when Menu Sheet is open */}
+        {menuOpen && (
+          <div
+            className="pz-sheet-backdrop"
+            onClick={() => setMenuOpen(false)}
+          />
+        )}
+
+        {/* Chess.com Bottom Sheet Menu (Daily Puzzle / Puzzle Rush / Rated / Custom Puzzles) */}
+        {menuOpen && (
+          <div className="pz-sheet-floating">
+            <button
+              className="pz-sheet-btn"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenDailyPuzzle?.();
+              }}
+            >
+              <IconDailyCalendar size={28} />
+              <span>Kunlik masala</span>
+            </button>
+
+            <button
+              className="pz-sheet-btn"
+              onClick={() => {
+                setMenuOpen(false);
+                setMode('rush_setup');
+              }}
+            >
+              <IconPuzzleRush size={28} />
+              <span>Puzzle Rush</span>
+            </button>
+
+            <button
+              className="pz-sheet-btn"
+              onClick={() => {
+                setMenuOpen(false);
+                startRatedMode();
+              }}
+            >
+              <IconPuzzleShield size={28} />
+              <span>Reytingli masala ({profile.elo})</span>
+            </button>
+
+            <button
+              className="pz-sheet-btn"
+              onClick={() => {
+                setMenuOpen(false);
+                setMode('custom_setup');
+              }}
+            >
+              <IconCustomBook size={28} />
+              <span>Maxsus masalalar</span>
+            </button>
+          </div>
+        )}
+
+        {/* Sticky Bottom Action Bar: [ ☰ / ✕ ] + [ Masalalar yechish ] */}
+        <div className="pz-sticky-bar">
+          <button
+            className="pz-menu-toggle"
+            onClick={() => setMenuOpen((v) => !v)}
+            title="Masala rejimlari"
+          >
+            {menuOpen ? <IconCloseX size={22} /> : <IconMenuList size={22} />}
+          </button>
+          <button
+            className="btn-next-green pz-solve-cta"
+            onClick={() => {
+              if (focusedLevel !== currentLevel) {
+                startRoadmapLevel(focusedNode);
+              } else {
+                startRatedMode();
+              }
+            }}
+            disabled={loadingQueue}
+          >
+            <IconPlayTriangle size={16} />
+            <span>
+              {loadingQueue
+                ? 'Yuklanmoqda...'
+                : focusedLevel !== currentLevel
+                ? `${focusedNode.level}-bosqichni yechish`
+                : 'Masalalar yechish'}
+            </span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ==================== 2. DEDICATED PUZZLE RUSH HUB ====================
+  if (mode === 'rush_setup') {
+    return (
+      <div className="setup-screen">
+        <div className="puzzle-topbar glass-panel">
+          <button
+            className="puzzle-back-pill"
+            onClick={() => setMode('roadmap')}
+          >
+            ← Puzzles
+          </button>
+          <span className="puzzle-elo-chip">Puzzle Rush</span>
+        </div>
+
+        <div className="card glass-panel pz-sub-hero">
+          <IconPuzzleRush size={52} />
+          <div className="pz-sub-hero-title">Puzzle Rush (Poyga)</div>
+          <div className="rush-desc" style={{ textAlign: 'center', margin: 0 }}>
+            Osondan (200 ELO) Mastergacha (2000+) ketma-ket yeching — 3 ta xatoda poyga tugaydi.
+          </div>
+        </div>
+
+        <div className="pz-rush-stack">
+          <button
+            className="pz-rush-option cc-dark-card"
+            onClick={() => startRushMode('3min')}
+            disabled={loadingQueue}
+          >
+            <IconBlitz size={38} />
+            <div className="pz-rush-option-info">
+              <strong>3 daqiqa</strong>
+              <small>Tezkor blitz poyga • Rekord: {profile.bestRush3}</small>
+            </div>
+            <span className="action-chevron">›</span>
+          </button>
+
+          <button
+            className="pz-rush-option cc-dark-card"
+            onClick={() => startRushMode('5min')}
+            disabled={loadingQueue}
+          >
+            <IconRapid size={38} />
+            <div className="pz-rush-option-info">
+              <strong>5 daqiqa</strong>
+              <small>O‘rtacha tezlik • Rekord: {profile.bestRush5}</small>
+            </div>
+            <span className="action-chevron">›</span>
+          </button>
+
+          <button
+            className="pz-rush-option cc-dark-card"
+            onClick={() => startRushMode('survival')}
+            disabled={loadingQueue}
+          >
+            <IconShieldSurvival size={38} />
+            <div className="pz-rush-option-info">
+              <strong>Survival (Vaqtsiz)</strong>
+              <small>3 ta xatogacha cheksiz vaqt • Rekord: {profile.bestSurvival}</small>
+            </div>
+            <span className="action-chevron">›</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ==================== 3. DEDICATED CUSTOM PUZZLES HUB ====================
+  if (mode === 'custom_setup') {
     const activeThemeCount =
       selectedTheme.id === 'all'
         ? dbStats.total
@@ -683,87 +1138,21 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
 
     return (
       <div className="setup-screen">
-        {/* Puzzle ELO & Streak Hero */}
-        <div className="profile-hero glass-panel">
-          <div className="profile-top">
-            <div className="puzzle-hero-icon">🧩</div>
-            <div className="profile-meta">
-              <div className="profile-name">
-                Puzzles ELO: <span className="elo-accent">{profile.elo}</span>
-              </div>
-              <div className="profile-sub">
-                Baza: {dbStats.source === 'sqlite' ? `SQLite (${dbStats.total} masala)` : `Zaxira (${dbStats.total} masala)`}
-              </div>
-            </div>
-          </div>
-
-          <div className="stats-pill-row">
-            <div className="stat-box">
-              <strong className="stat-win">{profile.solvedCount}</strong>
-              <span>Yechilgan</span>
-            </div>
-            <div className="stat-box">
-              <strong style={{ color: '#f59e0b' }}>🔥 {profile.streak}</strong>
-              <span>Seriya</span>
-            </div>
-            <div className="stat-box">
-              <strong style={{ color: '#38bdf8' }}>{profile.bestRush3}</strong>
-              <span>Rush (3m)</span>
-            </div>
-          </div>
+        <div className="puzzle-topbar glass-panel">
+          <button
+            className="puzzle-back-pill"
+            onClick={() => setMode('roadmap')}
+          >
+            ← Puzzles
+          </button>
+          <span className="puzzle-elo-chip">Maxsus masalalar</span>
         </div>
 
-        {/* Rated Puzzles CTA */}
-        <button
-          className="btn-primary big-green"
-          onClick={startRatedMode}
-          disabled={loadingQueue}
-        >
-          🏆 Reytingli masala ({profile.elo} ELO)
-        </button>
-
-        {/* Puzzle Rush Section */}
-        <div className="card glass-panel">
-          <div className="card-title">🔥 PUZZLE RUSH (POYGA)</div>
-          <div className="rush-desc">
-            Osondan (200 ELO) Mastergacha (2000+) ketma-ket yeching — 3 ta xatoda poyga tugaydi!
-          </div>
-          <div className="rush-grid">
-            <button
-              className="rush-card"
-              onClick={() => startRushMode('3min')}
-              disabled={loadingQueue}
-            >
-              <span className="rush-emoji">⚡</span>
-              <strong>3 daqiqa</strong>
-              <small>Rekord: {profile.bestRush3}</small>
-            </button>
-            <button
-              className="rush-card"
-              onClick={() => startRushMode('5min')}
-              disabled={loadingQueue}
-            >
-              <span className="rush-emoji">⏱</span>
-              <strong>5 daqiqa</strong>
-              <small>Rekord: {profile.bestRush5}</small>
-            </button>
-            <button
-              className="rush-card"
-              onClick={() => startRushMode('survival')}
-              disabled={loadingQueue}
-            >
-              <span className="rush-emoji">🛡</span>
-              <strong>Survival</strong>
-              <small>Rekord: {profile.bestSurvival}</small>
-            </button>
-          </div>
-        </div>
-
-        {/* Mavzu (Taktika) filtri */}
+        {/* Theme Filter */}
         <div className="card glass-panel">
           <div className="section-head" style={{ marginBottom: 8 }}>
             <span className="card-title" style={{ margin: 0 }}>
-              📚 MAVZU BO‘YICHA FILTR
+              MAVZU BO‘YICHA FILTR
             </span>
             {selectedTheme.id !== 'all' && (
               <span className="theme-count-pill">
@@ -778,10 +1167,9 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
               return (
                 <button
                   key={th.id}
-                  className={`theme-chip-btn ${isSelected ? 'active' : ''}`}
+                  className={`theme-chip-btn clean-chip ${isSelected ? 'active' : ''}`}
                   onClick={() => setSelectedTheme(th)}
                 >
-                  <span>{th.icon}</span>
                   <span>{th.name}</span>
                 </button>
               );
@@ -789,31 +1177,27 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
           </div>
 
           <div className="theme-active-desc">
-            {selectedTheme.icon} <strong>{selectedTheme.name}:</strong> {selectedTheme.desc}
+            <strong>{selectedTheme.name}:</strong> {selectedTheme.desc}
           </div>
 
-          {selectedTheme.id !== 'all' && (
-            <button
-              className="btn-glass-accent"
-              style={{ marginTop: 8 }}
-              onClick={() => startTierMode(ALL_ELO_TIER)}
-              disabled={loadingQueue}
-            >
-              ▶ {selectedTheme.icon} {selectedTheme.name} — Barcha ELO darajalarda boshlash
-            </button>
-          )}
+          <button
+            className="btn-primary big-green"
+            style={{ marginTop: 10 }}
+            onClick={() => startTierMode(ALL_ELO_TIER)}
+            disabled={loadingQueue}
+          >
+            ▶ {selectedTheme.name} — Boshlash
+          </button>
         </div>
 
-        {/* ELO Tier Selector (200, 600, 1000, 1500, 2000+) */}
+        {/* ELO Range Selector */}
         <div className="card glass-panel">
           <div className="section-head" style={{ marginBottom: 8 }}>
             <span className="card-title" style={{ margin: 0 }}>
-              🎯 ELO DARAJASI BO‘YICHA MASHQ
+              ELO DARAJASI BO‘YICHA
             </span>
             {selectedTheme.id !== 'all' && (
-              <span className="theme-filter-badge">
-                {selectedTheme.icon} {selectedTheme.name}
-              </span>
+              <span className="theme-filter-badge">{selectedTheme.name}</span>
             )}
           </div>
 
@@ -829,7 +1213,7 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
                   className="elo-badge-pill"
                   style={{ borderColor: tier.color, color: tier.color }}
                 >
-                  {tier.icon} {tier.label}
+                  {tier.label}
                 </div>
                 <div className="elo-tier-info">
                   <div className="elo-tier-name">
@@ -847,7 +1231,7 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     );
   }
 
-  // ==================== 2. ACTIVE PUZZLE / PUZZLE RUSH BOARD ====================
+  // ==================== 4. ACTIVE PUZZLE / PUZZLE RUSH BOARD ====================
   return (
     <div className="play-container">
       {/* Top Status Strip */}
@@ -856,47 +1240,38 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
           className="puzzle-back-pill"
           onClick={() => {
             clearScheduled();
-            setMode('lobby');
+            setMode('roadmap');
           }}
         >
           ← Puzzles
         </button>
 
         {mode === 'rush' ? (
-          <div className="rush-hud">
-            <span className="rush-score-pill">🔥 {rushScore}</span>
-            <span className="rush-strikes">
-              {[0, 1, 2].map((idx) => (
-                <span key={idx}>{idx < rushStrikes ? '❌' : '❤️'}</span>
+          <div className="rush-live-hud">
+            <span className="rush-score-chip">✓ {rushScore}</span>
+            <span className="rush-strikes-chip">
+              {[0, 1, 2].map((i) => (
+                <span key={i} className={i < rushStrikes ? 'strike-on' : 'strike-off'}>
+                  ✕
+                </span>
               ))}
             </span>
             {rushVariant !== 'survival' && (
-              <span
-                className={`rush-clock ${rushTimeLeft <= 20 ? 'low' : ''}`}
-              >
-                ⏱ {formatTimer(rushTimeLeft)}
+              <span className={`rush-timer-chip ${rushTimeLeft <= 20 ? 'low' : ''}`}>
+                {formatTimer(rushTimeLeft)}
               </span>
             )}
           </div>
         ) : (
           <div className="puzzle-meta-pills">
-            {mode === 'tier' && selectedTheme.id !== 'all' && (
-              <span className="puzzle-elo-chip theme">
-                {selectedTheme.icon} {selectedTheme.name}
-              </span>
+            {currentPuzzle && (
+              <span className="puzzle-elo-chip">{currentPuzzle.rating} ELO</span>
             )}
-            <span className="puzzle-elo-chip">
-              🎯 {currentPuzzle ? `${currentPuzzle.rating} ELO` : '...'}
-            </span>
             <span className="puzzle-elo-chip own">
               Siz: {profile.elo}
               {eloDeltaBanner !== null && (
-                <strong
-                  style={{
-                    color: eloDeltaBanner >= 0 ? '#83cc52' : '#f87171',
-                    marginLeft: 4,
-                  }}
-                >
+                <strong className={eloDeltaBanner >= 0 ? 'delta-pos' : 'delta-neg'}>
+                  {' '}
                   {eloDeltaBanner >= 0 ? `+${eloDeltaBanner}` : eloDeltaBanner}
                 </strong>
               )}
@@ -905,33 +1280,46 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
         )}
       </div>
 
-      {/* Feedback / Theme Banner */}
-      <div
-        className={`puzzle-banner glass-panel ${
-          puzzleState === 'solved' ? 'solved' : ''
-        }`}
-      >
-        <div className="puzzle-banner-turn">
-          {playerColor === 'w' ? '⬜ Oqlar yuradi' : '⬛ Qoralar yuradi'}
-          {currentPuzzle && mode !== 'rush' && (
-            <span className="puzzle-theme-tag">{currentPuzzle.title}</span>
-          )}
+      {/* Chess.com Coach Speech Bubble for Puzzles */}
+      <div className="coach-row">
+        <div className="coach-avatar-img-wrap">
+          <img src="/learn/coach.png" alt="Murabbiy" className="coach-avatar-img" />
         </div>
-        <div className="puzzle-banner-msg">{feedbackMsg}</div>
+        <div
+          className={`coach-bubble cc-white-bubble ${
+            puzzleState === 'solved'
+              ? 'cc-bubble-ok'
+              : puzzleState === 'failed'
+              ? 'cc-bubble-err'
+              : ''
+          }`}
+        >
+          <div className="coach-bubble-head">
+            <span className="coach-move-title">
+              {playerColor === 'w' ? 'Oqlar yuradi' : 'Qoralar yuradi'}
+            </span>
+            {currentPuzzle && (
+              <span className="coach-eval-pill pos">{currentPuzzle.title}</span>
+            )}
+          </div>
+          <div className="coach-text">
+            {loadingQueue ? 'Masalalar yuklanmoqda...' : feedbackMsg}
+          </div>
+        </div>
       </div>
 
-      {/* Rush progress dots */}
+      {/* Rush progress strip */}
       {mode === 'rush' && rushHistory.length > 0 && (
-        <div className="rush-dots-strip">
-          {rushHistory.slice(-16).map((st, idx) => (
-            <span key={idx} className={`rush-dot ${st}`}>
-              {st === 'ok' ? '✓' : '✕'}
+        <div className="rush-dots-row">
+          {rushHistory.slice(-18).map((res, idx) => (
+            <span key={idx} className={`rush-dot ${res}`}>
+              {res === 'ok' ? '✓' : '✕'}
             </span>
           ))}
         </div>
       )}
 
-      {/* Interactive Puzzle Board */}
+      {/* Chessboard */}
       <PuzzleOverlayContext.Provider value={overlay}>
         <div
           className="board-glass-frame"
@@ -944,8 +1332,9 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
             arePiecesDraggable={puzzleState === 'playing' && !rushEnded}
             onPieceDrop={tryPlayerMove}
             onSquareClick={onSquareClick}
-            customDarkSquareStyle={{ backgroundColor: '#769656' }}
-            customLightSquareStyle={{ backgroundColor: '#eeeed2' }}
+            customDarkSquareStyle={darkSquareStyle}
+            customLightSquareStyle={lightSquareStyle}
+            customPieces={customPieces}
             customSquareStyles={customSquareStyles}
             customArrows={hintArrow}
             customSquare={CustomPuzzleSquare as any}
@@ -953,32 +1342,35 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
         </div>
       </PuzzleOverlayContext.Provider>
 
-      {/* Controls below board */}
+      {/* Bottom Controls */}
       {mode !== 'rush' && (
         <div className="puzzle-controls">
           {puzzleState === 'solved' ? (
             <>
               <button
                 className="btn-primary big-green"
-                onClick={advanceToNextPuzzle}
+                onClick={goToNextPuzzle}
                 disabled={loadingQueue}
               >
                 ▶ Keyingi masala
               </button>
-              {onAnalyzePgn && (
+              <div className="bottom-btn-row" style={{ marginTop: 8 }}>
+                <button className="btn-secondary" onClick={handleAnalyzePuzzle}>
+                  Tahlil qilish
+                </button>
                 <button
                   className="btn-secondary"
-                  onClick={handleOpenPuzzleAnalysis}
+                  onClick={() => currentPuzzle && loadPuzzleIntoBoard(currentPuzzle)}
                 >
-                  🔍 Stockfish bilan tahlil qilish
+                  Qayta ishlash
                 </button>
-              )}
+              </div>
             </>
           ) : (
             <div className="bottom-dock glass-panel cols-3">
               <button
                 className="dock-btn"
-                onClick={handleHintClick}
+                onClick={handleHint}
                 disabled={puzzleState !== 'playing'}
               >
                 <span>💡</span>
@@ -992,11 +1384,7 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
                 <span>👁</span>
                 <small>Yechim</small>
               </button>
-              <button
-                className="dock-btn"
-                onClick={advanceToNextPuzzle}
-                disabled={loadingQueue}
-              >
+              <button className="dock-btn" onClick={goToNextPuzzle}>
                 <span>⏭</span>
                 <small>O‘tkazish</small>
               </button>
@@ -1005,33 +1393,40 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
         </div>
       )}
 
-      {/* Puzzle Rush Finished Modal */}
+      {/* Puzzle Rush Game Over Modal */}
       {mode === 'rush' && rushEnded && (
         <div className="modal-backdrop">
           <div className="result-modal glass-panel">
-            <div className="result-trophy">
-              {rushNewRecord ? '🏆' : '🔥'}
+            <div className="result-trophy" style={{ display: 'flex', justifyContent: 'center' }}>
+              <IconPuzzleRush size={54} />
             </div>
             <h2 className="result-title">Puzzle Rush yakunlandi!</h2>
             <p className="result-reason">
-              {rushStrikes >= 3 ? '3 ta xatoga yo‘l qo‘yildi' : 'Vaqt tugadi'}
+              {rushNewRecord
+                ? 'Yangi shaxsiy rekord o‘rnatdingiz!'
+                : 'Ajoyib harakat! Yana bir bor urinib ko‘ring.'}
             </p>
             <div className="rush-final-score">{rushScore}</div>
-            {rushNewRecord && (
-              <div className="new-record-pill">✨ YANGI REKORD!</div>
-            )}
+            <div className="rush-final-sub">
+              {rushVariant === '3min'
+                ? `3 daqiqalik rekord: ${profile.bestRush3}`
+                : rushVariant === '5min'
+                ? `5 daqiqalik rekord: ${profile.bestRush5}`
+                : `Survival rekordi: ${profile.bestSurvival}`}
+            </div>
+
             <button
               className="btn-primary big-green"
               onClick={() => startRushMode(rushVariant)}
             >
-              🔄 Qayta urinish
+              Qayta boshlash
             </button>
             <button
               className="btn-secondary"
               style={{ marginTop: 8 }}
-              onClick={() => setMode('lobby')}
+              onClick={() => setMode('roadmap')}
             >
-              ← Puzzles menyusiga qaytish
+              Puzzles xaritasi
             </button>
           </div>
         </div>

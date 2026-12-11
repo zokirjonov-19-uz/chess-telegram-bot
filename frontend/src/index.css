@@ -2968,3 +2968,2759 @@ body {
   object-fit: contain;
 }
 
+
+/* ==================== CHESS.COM STYLE HOME V9 ==================== */
+.topbar.home-topbar {
+  padding: 8px 10px;
+}
+
+.home-top-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.home-user-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.home-avatar-sm {
+  font-size: 17px;
+}
+
+.streak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.streak-fire {
+  font-size: 14px;
+}
+
+.home-brand-center {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.home-brand-pawn {
+  font-size: 20px;
+  color: #81b64c;
+  text-shadow: 0 0 12px rgba(129, 182, 76, 0.6);
+}
+
+.home-brand-name {
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: -0.3px;
+  color: #ffffff;
+}
+
+.diamond-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(56, 189, 248, 0.15);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.chesscom-home {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Top Quick Cards Carousel */
+.cc-quick-scroll {
+  display: flex;
+  gap: 9px;
+  overflow-x: auto;
+  padding: 2px 1px 4px;
+  scrollbar-width: none;
+}
+
+.cc-quick-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.cc-quick-card {
+  min-width: 112px;
+  flex: 0 0 112px;
+  border-radius: 16px;
+  padding: 12px 8px 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.cc-quick-card:active {
+  transform: scale(0.96);
+}
+
+.cc-quick-card.solved-day {
+  border-color: rgba(129, 182, 76, 0.65);
+  background: linear-gradient(155deg, rgba(129, 182, 76, 0.18), rgba(255, 255, 255, 0.05));
+}
+
+.cc-quick-art {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  margin-bottom: 2px;
+  position: relative;
+  overflow: hidden;
+}
+
+.cc-quick-art.daily-art {
+  background: linear-gradient(150deg, #81b64c, #538a27);
+  box-shadow: 0 6px 14px rgba(129, 182, 76, 0.35);
+}
+
+.daily-cal-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 11px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.daily-cal-puzzle {
+  font-size: 24px;
+  margin-top: 6px;
+}
+
+.cc-quick-art.bot-art {
+  background: linear-gradient(150deg, rgba(59, 130, 246, 0.35), rgba(37, 99, 235, 0.2));
+  border: 1px solid rgba(96, 165, 250, 0.4);
+}
+
+.cc-quick-art.coach-art {
+  background: linear-gradient(150deg, rgba(168, 85, 247, 0.28), rgba(15, 23, 42, 0.65));
+  border: 1px solid rgba(192, 132, 252, 0.42);
+}
+
+.cc-coach-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cc-quick-art.rush-art {
+  background: linear-gradient(150deg, rgba(245, 158, 11, 0.35), rgba(234, 88, 12, 0.22));
+  border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+.cc-quick-title {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.cc-quick-sub {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Section Headers */
+.cc-section-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cc-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.cc-section-header h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cc-count-chip {
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.cc-view-all {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Ratings 4-Column Row */
+.cc-ratings-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+
+.cc-rating-card {
+  border-radius: 14px;
+  padding: 11px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+.cc-rating-card:active {
+  transform: scale(0.95);
+}
+
+.cc-rating-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  margin-bottom: 2px;
+}
+
+.cc-rating-ico.bullet {
+  background: rgba(234, 179, 8, 0.2);
+}
+
+.cc-rating-ico.rapid {
+  background: rgba(129, 182, 76, 0.22);
+}
+
+.cc-rating-ico.blitz {
+  background: rgba(245, 158, 11, 0.22);
+}
+
+.cc-rating-ico.puzzles {
+  background: rgba(56, 189, 248, 0.22);
+}
+
+.cc-rating-val {
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.1;
+}
+
+.cc-rating-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* Learn Continue Strip */
+.cc-learn-strip {
+  width: 100%;
+  border-radius: 16px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.cc-learn-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.cc-learn-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.cc-learn-title {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.cc-learn-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.cc-learn-bar {
+  margin-top: 6px;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.cc-learn-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #65b832, #a3e635);
+}
+
+/* Friends & Recent Games Horizontal Cards */
+.cc-friends-scroll {
+  display: flex;
+  gap: 9px;
+  overflow-x: auto;
+  padding: 2px 1px 4px;
+  scrollbar-width: none;
+}
+
+.cc-friends-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.cc-friend-card {
+  min-width: 120px;
+  flex: 0 0 120px;
+  border-radius: 15px;
+  padding: 11px 9px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.cc-friend-card.invite {
+  border-color: rgba(59, 130, 246, 0.45);
+  background: linear-gradient(155deg, rgba(59, 130, 246, 0.16), rgba(255, 255, 255, 0.04));
+}
+
+.cc-friend-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  margin-bottom: 2px;
+}
+
+.cc-friend-avatar.win {
+  background: rgba(129, 182, 76, 0.24);
+  border: 1px solid rgba(129, 182, 76, 0.55);
+}
+
+.cc-friend-avatar.loss {
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+}
+
+.cc-friend-avatar.invite {
+  background: rgba(59, 130, 246, 0.25);
+}
+
+.cc-friend-name {
+  font-size: 12px;
+  font-weight: 800;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-friend-status {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.cc-challenge-pill {
+  margin-top: 4px;
+  width: 100%;
+  padding: 5px 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.cc-challenge-pill.review {
+  background: rgba(129, 182, 76, 0.22);
+  color: #d9f99d;
+}
+
+/* Big Green Play CTA */
+.cc-play-cta {
+  font-size: 17px !important;
+  letter-spacing: 0.2px;
+  padding: 15px !important;
+  box-shadow: 0 8px 24px rgba(129, 182, 76, 0.4) !important;
+}
+
+
+/* ==================== MOBILE OVERFLOW FIX ==================== */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+}
+
+.app-shell {
+  width: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+  overflow-x: hidden;
+}
+
+.topbar,
+.home-screen,
+.chesscom-home,
+.cc-section-block {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  align-items: stretch;
+}
+
+.cc-quick-scroll,
+.cc-friends-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cc-ratings-grid,
+.cc-rating-card,
+.cc-learn-strip,
+.cc-play-cta {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* ==================== CHESS.COM HOME V10: SVG ICONS & POLISH ==================== */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+}
+
+.app-shell {
+  width: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+  overflow-x: hidden;
+}
+
+.app-shell.with-nav-pad {
+  padding-bottom: 102px !important;
+}
+
+.topbar,
+.home-screen,
+.chesscom-home,
+.cc-section-block {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  align-items: stretch;
+}
+
+.home-user-pawn {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.icon-chip-svg {
+  background: transparent;
+  border: none;
+  padding: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.cc-dark-card {
+  background: linear-gradient(160deg, rgba(44, 48, 58, 0.84), rgba(29, 32, 39, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+/* Featured Chess.com Puzzles Hero Banner */
+.cc-hero-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 2px 1px 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cc-hero-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.cc-hero-banner {
+  min-width: 268px;
+  flex: 0 0 268px;
+  height: 122px;
+  border-radius: 16px;
+  padding: 12px 14px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background:
+    radial-gradient(circle at 82% 25%, rgba(56, 189, 248, 0.34), transparent 55%),
+    linear-gradient(135deg, #102542 0%, #193763 55%, #1d4d72 100%);
+  border: 1px solid rgba(125, 211, 252, 0.25);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38);
+  cursor: pointer;
+}
+
+.cc-hero-bg-grid {
+  position: absolute;
+  inset: -25%;
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.055) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.055) 25%, transparent 25%);
+  background-size: 46px 46px;
+  transform: scaleY(0.6);
+  pointer-events: none;
+}
+
+.cc-hero-3d-piece {
+  position: absolute;
+  right: 14px;
+  top: 6px;
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+}
+
+.cc-hero-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cc-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  border-radius: 8px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #e0f2fe;
+}
+
+.cc-hero-title {
+  font-size: 19px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: -0.3px;
+}
+
+.cc-hero-bottom {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cc-hero-stat {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cc-hero-points {
+  font-size: 11px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.cc-hero-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.cc-hero-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  overflow: hidden;
+}
+
+.cc-hero-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #fde047);
+}
+
+.cc-hero-solve-btn {
+  background: linear-gradient(180deg, #8ec84b, #69a32e);
+  color: #ffffff;
+  border-bottom: 3px solid #49751d;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 900;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.cc-quick-card {
+  min-width: 110px;
+  flex: 0 0 110px;
+  height: 122px;
+  border-radius: 16px;
+  padding: 12px 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.cc-coach-frame {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* Chess.com Scrollable Ratings Tiles (Clean, no inner square boxes!) */
+.cc-ratings-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
+  gap: 9px;
+  overflow-x: auto;
+  padding: 2px 1px 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cc-ratings-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.cc-rating-tile {
+  min-width: 96px;
+  flex: 0 0 96px;
+  border-radius: 14px;
+  padding: 13px 6px 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+.cc-rating-tile:active {
+  transform: scale(0.95);
+}
+
+.cc-friends-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cc-friend-piece {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.cc-friend-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.cc-play-cta {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 2px;
+  background: linear-gradient(180deg, #8ec84b, #6da632) !important;
+  border: none !important;
+  border-bottom: 4px solid #4c781e !important;
+  border-radius: 14px !important;
+  font-size: 18px !important;
+  font-weight: 900 !important;
+  padding: 15px !important;
+}
+
+/* Chess.com Monochrome Bottom Navigation Bar */
+.cc-bottom-nav {
+  background: rgba(24, 26, 31, 0.96) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+  backdrop-filter: blur(18px);
+}
+
+.cc-nav-btn {
+  color: #8b949e !important;
+  background: transparent !important;
+  border: none !important;
+  gap: 3px !important;
+}
+
+.cc-nav-btn.active {
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+
+/* ==================== PUZZLES V11: CHESS.COM ISOMETRIC ROADMAP ==================== */
+.pz-roadmap-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding-bottom: 120px;
+}
+
+.pz-iso-stage {
+  width: 100%;
+  border-radius: 20px;
+  position: relative;
+  overflow: hidden;
+  padding: 22px 10px 36px;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.16), transparent 65%),
+    linear-gradient(180deg, #0b1930 0%, #0e2444 50%, #0c1d38 100%);
+  border: 1px solid rgba(125, 211, 252, 0.16);
+  box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.55), 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+.pz-iso-grid-bg {
+  position: absolute;
+  inset: -40%;
+  background-image:
+    linear-gradient(45deg, rgba(148, 197, 255, 0.055) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(148, 197, 255, 0.055) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(148, 197, 255, 0.055) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(148, 197, 255, 0.055) 75%);
+  background-size: 92px 92px;
+  background-position: 0 0, 0 46px, 46px -46px, -46px 0;
+  transform: scaleY(0.62);
+  pointer-events: none;
+}
+
+.pz-iso-track {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pz-iso-row {
+  position: relative;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pz-3d-decor {
+  position: absolute;
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 14px rgba(14, 165, 233, 0.35)) brightness(1.04) saturate(1.1);
+  opacity: 0.92;
+  z-index: 3;
+}
+
+.pz-3d-decor.decor-right {
+  right: 20px;
+  top: -6px;
+}
+
+.pz-3d-decor.decor-left {
+  left: 20px;
+  top: -6px;
+}
+
+/* Flat 2:1 Isometric Crystal Diamond Tiles (Chess.com Puzzles exact look) */
+.pz-iso-tile {
+  width: 76px;
+  height: 76px;
+  border-radius: 18px;
+  border: none;
+  transform: scaleY(0.6) rotate(45deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  padding: 0;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.pz-iso-tile:active {
+  transform: scaleY(0.6) rotate(45deg) scale(0.95);
+}
+
+.pz-iso-tile.done {
+  background: linear-gradient(145deg, #9be15d, #65a30d);
+  box-shadow:
+    7px 7px 0 #3f6a16,
+    0 0 20px rgba(131, 204, 82, 0.45);
+}
+
+.pz-iso-tile.current {
+  background: linear-gradient(145deg, #7dd3fc, #6366f1);
+  box-shadow:
+    7px 7px 0 #312e81,
+    0 0 28px rgba(56, 189, 248, 0.8);
+  outline: 3px solid rgba(255, 255, 255, 0.9);
+}
+
+.pz-iso-tile.upcoming {
+  background: linear-gradient(145deg, #4f7bd9, #3b4b9c);
+  box-shadow:
+    7px 7px 0 #1e275a,
+    0 10px 18px rgba(0, 0, 0, 0.45);
+  border: 2px solid rgba(147, 197, 253, 0.4);
+}
+
+.pz-iso-tile.focused {
+  outline: 3px solid #fde047;
+}
+
+.pz-tile-surface {
+  transform: rotate(-45deg) scaleY(1.38);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
+
+.pz-tile-check {
+  font-size: 28px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+}
+
+.pz-tile-num {
+  font-size: 21px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 2px 4px rgba(15, 23, 42, 0.6);
+}
+
+/* Upright 3D Pawn standing on the Current Level Stone */
+.pz-current-pawn-wrap {
+  position: absolute;
+  top: -42px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  z-index: 8;
+}
+
+.pz-current-tag {
+  background: #111827;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  border-radius: 8px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 900;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
+  margin-bottom: 2px;
+}
+
+.pz-current-pawn {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.65));
+}
+
+/* Fixed XP & Streak Overlay above Sticky Bar */
+.pz-xp-dock {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 132px;
+  width: calc(100% - 20px);
+  max-width: 400px;
+  padding: 8px 12px 9px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 197, 255, 0.22);
+  backdrop-filter: blur(12px);
+  z-index: 62;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.pz-xp-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.pz-xp-nums {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pz-xp-elo {
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.pz-xp-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 14px;
+  font-weight: 900;
+  color: #fde047;
+}
+
+.pz-db-pill {
+  font-size: 10px;
+  font-weight: 800;
+  color: #93c5fd;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.pz-xp-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pz-xp-track {
+  flex: 1;
+  height: 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.pz-xp-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #facc15, #fef08a);
+  transition: width 0.3s ease;
+}
+
+.pz-xp-badge {
+  flex-shrink: 0;
+}
+
+/* Bottom Sheet Menu (Exact Chess.com 1000071988.jpg Layout!) */
+.pz-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 10, 18, 0.62);
+  z-index: 68;
+}
+
+.pz-sheet-floating {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 132px;
+  width: calc(100% - 20px);
+  max-width: 400px;
+  border-radius: 20px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #23262d;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.78);
+  z-index: 72;
+}
+
+.pz-sheet-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  background: #333740;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 3px solid #1d2026;
+  border-radius: 13px;
+  padding: 13px 14px;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.pz-sheet-btn:active {
+  transform: scale(0.98);
+  background: #3e434e;
+}
+
+/* Sticky Action Bar above Bottom Nav */
+.pz-sticky-bar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 74px;
+  width: calc(100% - 20px);
+  max-width: 400px;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  z-index: 73;
+}
+
+.pz-menu-toggle {
+  width: 54px;
+  height: 52px;
+  border-radius: 14px;
+  background: #333740;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 3px solid #1d2026;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pz-solve-cta {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 52px;
+  border-radius: 14px !important;
+  background: linear-gradient(180deg, #8ec84b, #69a32e) !important;
+  border: none !important;
+  border-bottom: 4px solid #49751d !important;
+  font-size: 16px !important;
+  font-weight: 900 !important;
+}
+
+/* Dedicated Rush & Custom Sub-Screens */
+.pz-sub-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 14px;
+}
+
+.pz-sub-hero-title {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.pz-rush-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.pz-rush-option {
+  width: 100%;
+  border-radius: 16px;
+  padding: 13px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pz-rush-option-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.pz-rush-option-info strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.pz-rush-option-info small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.theme-chip-btn.clean-chip {
+  justify-content: center;
+  padding: 9px 6px;
+  font-weight: 800;
+}
+
+
+/* ==================== V12: CHESS.COM CONTINUOUS LEARN & ENLARGED PIECES/TILES ==================== */
+.cc-fullbleed-roadmap {
+  padding-bottom: 130px !important;
+  gap: 0 !important;
+}
+
+.cc-sticky-coach {
+  position: sticky;
+  top: 6px;
+  z-index: 25;
+  margin-bottom: 8px;
+}
+
+.cc-white-bubble {
+  background: rgba(255, 255, 255, 0.96) !important;
+  color: #18181b !important;
+  border: none !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42) !important;
+}
+
+.cc-white-bubble .coach-move-title {
+  color: #111827 !important;
+}
+
+.cc-white-bubble .coach-text {
+  color: #27272a !important;
+  font-weight: 600;
+}
+
+/* Continuous Multi-Chapter Roadmap Container */
+.cc-continuous-roadmap {
+  width: calc(100% + 16px);
+  margin-left: -8px;
+  border-radius: 22px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cc-chapter-zone {
+  position: relative;
+  width: 100%;
+  padding: 26px 8px 34px;
+  overflow: hidden;
+}
+
+/* Rich Atmospheric Chess.com Gradients — NO flat square chessboard! */
+.cc-chapter-zone.theme-teal {
+  background:
+    radial-gradient(ellipse at 50% 20%, rgba(45, 212, 191, 0.22), transparent 62%),
+    radial-gradient(ellipse at 85% 75%, rgba(20, 184, 166, 0.16), transparent 55%),
+    linear-gradient(180deg, #132c30 0%, #163336 50%, #142a26 100%);
+}
+
+.cc-chapter-zone.theme-green {
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(132, 204, 22, 0.18), transparent 62%),
+    radial-gradient(ellipse at 15% 80%, rgba(101, 163, 13, 0.16), transparent 55%),
+    linear-gradient(180deg, #1d2b1c 0%, #22341e 50%, #1b2819 100%);
+}
+
+.cc-chapter-zone.theme-amber {
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(234, 88, 12, 0.22), transparent 62%),
+    radial-gradient(ellipse at 80% 75%, rgba(245, 158, 11, 0.16), transparent 55%),
+    linear-gradient(180deg, #2d1d14 0%, #382115 50%, #261812 100%);
+}
+
+.cc-chapter-zone.theme-purple {
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(139, 92, 246, 0.24), transparent 62%),
+    radial-gradient(ellipse at 20% 80%, rgba(56, 189, 248, 0.14), transparent 55%),
+    linear-gradient(180deg, #1c1630 0%, #241b40 50%, #171329 100%);
+}
+
+/* Soft Diagonal Diamond Atmospheric Facets (subtle depth, NOT a chessboard) */
+.cc-ambient-facets {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle at 22% 18%, rgba(255, 255, 255, 0.06) 0%, transparent 32%),
+    radial-gradient(circle at 78% 62%, rgba(255, 255, 255, 0.05) 0%, transparent 36%),
+    repeating-linear-gradient(
+      32deg,
+      rgba(255, 255, 255, 0.022) 0px,
+      rgba(255, 255, 255, 0.022) 56px,
+      transparent 56px,
+      transparent 112px
+    ),
+    repeating-linear-gradient(
+      -32deg,
+      rgba(0, 0, 0, 0.09) 0px,
+      rgba(0, 0, 0, 0.09) 56px,
+      transparent 56px,
+      transparent 112px
+    );
+  pointer-events: none;
+}
+
+.pz-crystal-facets {
+  background-image:
+    radial-gradient(circle at 25% 22%, rgba(56, 189, 248, 0.12) 0%, transparent 36%),
+    radial-gradient(circle at 78% 65%, rgba(129, 140, 248, 0.12) 0%, transparent 38%),
+    repeating-linear-gradient(
+      32deg,
+      rgba(148, 197, 255, 0.03) 0px,
+      rgba(148, 197, 255, 0.03) 62px,
+      transparent 62px,
+      transparent 124px
+    ),
+    repeating-linear-gradient(
+      -32deg,
+      rgba(6, 12, 28, 0.16) 0px,
+      rgba(6, 12, 28, 0.16) 62px,
+      transparent 62px,
+      transparent 124px
+    );
+}
+
+.cc-chapter-divider {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 18px;
+}
+
+.cc-chapter-pill {
+  background: rgba(0, 0, 0, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  padding: 5px 12px;
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+}
+
+.cc-chapter-divider small {
+  font-size: 12px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Tight Diagonal Stepping-Stone Track (Chess.com Proportions) */
+.cc-iso-track,
+.pz-iso-track {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px !important;
+}
+
+.cc-iso-row,
+.pz-iso-row {
+  position: relative;
+  height: 76px !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.iso-tile-slot.col-left {
+  transform: translateX(-68px) !important;
+}
+
+.iso-tile-slot.col-center {
+  transform: translateX(0) !important;
+}
+
+.iso-tile-slot.col-right {
+  transform: translateX(68px) !important;
+}
+
+/* Enlarged 3D Glossy Pieces (Learn & Puzzles) */
+.cc-iso-3d-piece,
+.pz-3d-decor {
+  position: absolute;
+  width: 102px !important;
+  height: 102px !important;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 14px 12px rgba(0, 0, 0, 0.62));
+  z-index: 4;
+}
+
+.cc-iso-3d-piece.decor-right,
+.pz-3d-decor.decor-right {
+  right: 14px !important;
+  top: -18px !important;
+}
+
+.cc-iso-3d-piece.decor-left,
+.pz-3d-decor.decor-left {
+  left: 14px !important;
+  top: -18px !important;
+}
+
+/* Larger, Chunkier Chess.com Isometric Tiles (Learn) */
+.cc-big-iso-tile {
+  width: 92px;
+  height: 92px;
+  border-radius: 22px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  transform: scaleY(0.72) rotate(45deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  padding: 0;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.cc-big-iso-tile:active {
+  transform: scaleY(0.72) rotate(45deg) scale(0.95);
+}
+
+.cc-big-iso-tile.theme-teal {
+  background: linear-gradient(145deg, #2d666d, #1f4b51);
+  box-shadow: 8px 8px 0 #122d31, 0 14px 24px rgba(0, 0, 0, 0.5);
+}
+
+.cc-big-iso-tile.theme-green {
+  background: linear-gradient(145deg, #426639, #2f4d28);
+  box-shadow: 8px 8px 0 #1c3117, 0 14px 24px rgba(0, 0, 0, 0.5);
+}
+
+.cc-big-iso-tile.theme-amber {
+  background: linear-gradient(145deg, #874725, #613017);
+  box-shadow: 8px 8px 0 #3b1c0c, 0 14px 24px rgba(0, 0, 0, 0.5);
+}
+
+.cc-big-iso-tile.theme-purple {
+  background: linear-gradient(145deg, #56418b, #3d2c68);
+  box-shadow: 8px 8px 0 #241942, 0 14px 24px rgba(0, 0, 0, 0.5);
+}
+
+.cc-big-iso-tile.done {
+  background: linear-gradient(145deg, #86c949, #609e29);
+  box-shadow: 8px 8px 0 #3c6915, 0 12px 22px rgba(107, 179, 64, 0.42);
+  border-color: rgba(217, 249, 157, 0.55);
+}
+
+.cc-big-iso-tile.is-next {
+  background: linear-gradient(145deg, #b2ea68, #7ec436);
+  box-shadow:
+    8px 8px 0 #4d801c,
+    0 0 34px rgba(166, 227, 92, 0.78);
+  border-color: rgba(255, 255, 255, 0.75);
+}
+
+.cc-big-iso-tile.focused:not(.is-next) {
+  outline: 3px solid rgba(255, 255, 255, 0.9);
+}
+
+.cc-big-tile-surface {
+  transform: rotate(-45deg) scaleY(1.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+}
+
+.cc-big-tile-icon {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  opacity: 0.78;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.38));
+}
+
+.cc-big-iso-tile.is-next .cc-big-tile-icon,
+.cc-big-iso-tile.focused .cc-big-tile-icon {
+  opacity: 1;
+}
+
+/* Larger, Chunkier Puzzles Isometric Tiles + Bigger Pawn */
+.pz-iso-stage {
+  width: calc(100% + 16px) !important;
+  margin-left: -8px !important;
+  border-radius: 22px !important;
+  padding: 26px 8px 42px !important;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(56, 189, 248, 0.2), transparent 60%),
+    radial-gradient(ellipse at 80% 75%, rgba(99, 102, 241, 0.18), transparent 55%),
+    linear-gradient(180deg, #0b1930 0%, #102648 55%, #0c1d38 100%) !important;
+}
+
+.pz-iso-tile {
+  width: 90px !important;
+  height: 90px !important;
+  border-radius: 22px !important;
+  transform: scaleY(0.72) rotate(45deg) !important;
+}
+
+.pz-iso-tile:active {
+  transform: scaleY(0.72) rotate(45deg) scale(0.95) !important;
+}
+
+.pz-tile-surface {
+  transform: rotate(-45deg) scaleY(1.22) !important;
+  width: 48px !important;
+  height: 48px !important;
+}
+
+.pz-tile-num {
+  font-size: 25px !important;
+}
+
+.pz-tile-check {
+  font-size: 32px !important;
+}
+
+.pz-current-pawn-wrap {
+  top: -54px !important;
+}
+
+.pz-current-pawn {
+  width: 78px !important;
+  height: 78px !important;
+}
+
+/* Floating Chapter Title + Jump Down Button above Learn Sticky Bar */
+.cc-floating-chapter-bar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 132px;
+  width: calc(100% - 20px);
+  max-width: 400px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 60;
+}
+
+.cc-floating-chapter-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 21px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.85);
+  pointer-events: auto;
+}
+
+.cc-floating-chapter-title span {
+  font-size: 12px;
+  font-weight: 800;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #d9f99d;
+}
+
+.cc-jump-next-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(35, 38, 45, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 19px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+
+
+/* ==================== V13: CHESS.COM FRIENDS & AVATARS ==================== */
+.fr-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fr-actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fr-action-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fr-link-glyph {
+  font-size: 18px;
+}
+
+.fr-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 14px;
+}
+
+.fr-at-sign {
+  font-size: 16px;
+  font-weight: 900;
+  color: #94a3b8;
+}
+
+.fr-search-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.fr-add-btn {
+  background: linear-gradient(180deg, #8ec84b, #69a32e);
+  color: #ffffff;
+  border: none;
+  border-bottom: 3px solid #49751d;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.fr-add-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.fr-empty {
+  border-radius: 16px;
+  padding: 22px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.fr-empty strong {
+  color: #ffffff;
+  font-size: 15px;
+}
+
+.fr-empty-pawn {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  opacity: 0.85;
+}
+
+.fr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fr-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 11px;
+  border-radius: 15px;
+}
+
+.fr-avatar-box {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.fr-avatar-box.sm {
+  width: 40px;
+  height: 40px;
+}
+
+.fr-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fr-avatar-fallback {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.fr-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.fr-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fr-sub {
+  font-size: 12px;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.fr-elo-txt {
+  color: #a3e635;
+  font-weight: 800;
+}
+
+.fr-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fr-challenge-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: rgba(129, 182, 76, 0.22);
+  border: 1px solid rgba(129, 182, 76, 0.5);
+  color: #ffffff;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.fr-del-btn {
+  width: 32px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #94a3b8;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.fr-vs-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0 12px;
+}
+
+.fr-vs-text {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 15px;
+}
+
+.fr-vs-text span {
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.fr-time-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.fr-time-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fr-time-chip.active {
+  background: rgba(129, 182, 76, 0.24);
+  border-color: #81b64c;
+  color: #ffffff;
+}
+
+.history-add-fr-btn {
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+  border-radius: 10px;
+  padding: 0 9px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+
+/* ==================== V14: PLAY A FRIEND VARIANTS (CHESS960 & ODDS) ==================== */
+.fr-section-label {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.fr-variant-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.fr-variant-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 9px 4px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.fr-variant-btn.active {
+  background: rgba(129, 182, 76, 0.24);
+  border-color: #81b64c;
+  color: #ffffff;
+}
+
+.fr-variant-badge {
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.fr-variant-name {
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.fr-variant-desc {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #cbd5e1;
+  text-align: left;
+  background: rgba(0, 0, 0, 0.22);
+  border-radius: 9px;
+  padding: 7px 9px;
+}
+
+.fr-odds-grid {
+  margin-top: 7px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.fr-odds-chip {
+  padding: 7px 6px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fr-odds-chip.active {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #f59e0b;
+  color: #fef08a;
+}
+
+
+/* ==================== V15: PROFILE, GAME HISTORY & PLAY COACH ==================== */
+.home-tg-avatar-btn {
+  padding: 0 !important;
+  overflow: hidden;
+  border-radius: 10px !important;
+}
+
+.home-user-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Profile Screen (Chess.com 1000072061.jpg & 1000072063.jpg) */
+.prof-screen {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.prof-hero-card {
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #24272e 0%, #1c1f24 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+  padding-bottom: 14px;
+}
+
+.prof-banner {
+  height: 76px;
+  width: 100%;
+  background:
+    linear-gradient(135deg, rgba(118, 150, 86, 0.35), rgba(30, 41, 59, 0.85)),
+    repeating-conic-gradient(rgba(118, 150, 86, 0.25) 0% 25%, rgba(255, 255, 255, 0.05) 0% 50%)
+      50% / 44px 44px;
+  position: relative;
+  overflow: hidden;
+}
+
+.prof-banner-pieces {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  justify-items: center;
+  font-size: 28px;
+  color: rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+
+.prof-identity-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 0 14px;
+  margin-top: -32px;
+  position: relative;
+  z-index: 2;
+}
+
+.prof-avatar-lg {
+  width: 72px;
+  height: 72px;
+  border-radius: 14px;
+  background: #111317;
+  border: 3px solid #24272e;
+  position: relative;
+  overflow: visible;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5);
+}
+
+.prof-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 11px;
+}
+
+.prof-avatar-fallback {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.prof-online-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #81b64c;
+  border: 3px solid #24272e;
+}
+
+.prof-name-block {
+  padding-bottom: 4px;
+  min-width: 0;
+}
+
+.prof-username {
+  font-size: 18px;
+  font-weight: 900;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prof-flag {
+  font-size: 16px;
+}
+
+.prof-handle {
+  font-size: 12px;
+  color: #94a3b8;
+  font-weight: 600;
+  margin-top: 1px;
+}
+
+.prof-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 14px 14px 12px;
+}
+
+.prof-meta-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.prof-meta-cell strong {
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.prof-meta-cell span {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.prof-add-friends-btn {
+  width: calc(100% - 28px);
+  margin: 0 14px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #333740;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 3px solid #1d2026;
+  border-radius: 12px;
+  padding: 11px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.prof-badges-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 0 14px;
+}
+
+.prof-badge-tile {
+  border-radius: 12px;
+  padding: 12px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.prof-badge-tile strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.prof-badge-tile.warm {
+  background: linear-gradient(160deg, rgba(180, 83, 9, 0.34), rgba(67, 20, 7, 0.55));
+  border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.prof-badge-tile.crystal {
+  background: linear-gradient(160deg, rgba(14, 116, 144, 0.38), rgba(15, 23, 42, 0.7));
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+
+.prof-badge-tile.bronze {
+  background: linear-gradient(160deg, rgba(161, 98, 7, 0.32), rgba(41, 37, 36, 0.7));
+  border: 1px solid rgba(250, 204, 21, 0.24);
+}
+
+/* Chess.com Game History Rows inside Profile */
+.prof-gh-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 15px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.prof-gh-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 10px;
+  background: #23262d;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.prof-gh-time-ico {
+  width: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.prof-gh-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.prof-gh-pawn {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+.prof-gh-info {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.prof-gh-opp {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prof-gh-sub {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 1px;
+}
+
+.prof-res-sq {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.prof-res-sq.win {
+  background: #6ea335;
+  color: #ffffff;
+}
+
+.prof-res-sq.loss {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.prof-res-sq.draw {
+  background: #64748b;
+  color: #ffffff;
+}
+
+.prof-star-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #8ec84b, #69a32e);
+  border: none;
+  border-bottom: 3px solid #49751d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.prof-add-fr-mini {
+  width: 28px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.prof-del-mini {
+  width: 24px;
+  height: 32px;
+  background: transparent;
+  border: none;
+  color: #64748b;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.prof-view-all-games-btn {
+  width: 100%;
+  padding: 12px;
+  background: #2e323b;
+  color: #e2e8f0;
+  border: none;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.prof-fr-card-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Play Coach Setup Screen (1000072040.jpg) */
+.coach-setup-screen {
+  gap: 10px !important;
+}
+
+.coach-setup-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.coach-level-select {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  border-radius: 12px;
+  background: #2c303a;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 800;
+  outline: none;
+}
+
+.coach-color-btns {
+  display: flex;
+  gap: 5px;
+}
+
+.coach-color-btns button {
+  width: 44px;
+  height: 46px;
+  border-radius: 12px;
+  background: #2c303a;
+  color: #cbd5e1;
+  border: 2px solid transparent;
+  font-size: 19px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.coach-color-btns button.active {
+  background: #f8fafc;
+  color: #111827;
+  border-color: #81b64c;
+}
+
+.play-coach-row {
+  margin-bottom: 4px;
+}
+
+.cc-white-bubble.cc-bubble-ok {
+  border-left: 5px solid #65a30d !important;
+}
+
+.cc-white-bubble.cc-bubble-err {
+  border-left: 5px solid #dc2626 !important;
+}
+
+
+/* ==================== V16: GAME REVIEW COACH, CHALLENGE BANNER & SVG POLISH ==================== */
+.rv-top-btn {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+}
+
+.cc-sent-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(118, 176, 62, 0.24), rgba(22, 32, 26, 0.94));
+  border: 1px solid rgba(131, 204, 82, 0.55);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+
+.cc-sent-banner-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cc-sent-banner-text strong {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.cc-sent-banner-text small {
+  font-size: 11.5px;
+  color: #d9f99d;
+  font-weight: 600;
+}
+
+/* Game Review Loading & Summary */
+.rv-loading-card {
+  padding-top: 24px;
+}
+
+.rv-progress-bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.rv-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #65a30d, #a3e635);
+  transition: width 0.2s ease;
+}
+
+.rv-summary-screen {
+  gap: 12px !important;
+}
+
+.rv-graph-card {
+  border-radius: 14px;
+  overflow: hidden;
+  padding: 6px;
+}
+
+.rv-graph-svg {
+  width: 100%;
+  height: 74px;
+  display: block;
+  border-radius: 9px;
+}
+
+.rv-acc-card {
+  border-radius: 16px;
+  padding: 14px;
+}
+
+.rv-acc-names {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.rv-player-col {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rv-player-col.black {
+  text-align: right;
+}
+
+.rv-vs-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+
+.rv-acc-boxes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.rv-acc-score {
+  text-align: center;
+  padding: 10px;
+  border-radius: 12px;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.rv-acc-score.white {
+  background: #f8fafc;
+  color: #111827;
+}
+
+.rv-acc-score.black {
+  background: #14171d;
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.rv-breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rv-breakdown-row {
+  display: grid;
+  grid-template-columns: 1fr 36px 26px 36px;
+  align-items: center;
+  font-size: 13px;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.rv-bd-label {
+  color: #cbd5e1;
+  font-weight: 700;
+}
+
+.rv-bd-num {
+  text-align: center;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.rv-bd-icon {
+  display: flex;
+  justify-content: center;
+}
+
+/* Move-by-Move Review Controls */
+.rv-coach-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rv-bottom-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+}
+
+.rv-tool-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 58px;
+  height: 50px;
+  border-radius: 12px;
+  background: #2b2f38;
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  padding: 0 6px;
+  flex-shrink: 0;
+}
+
+.rv-tool-btn small {
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.rv-tool-btn.active {
+  background: rgba(129, 182, 76, 0.25);
+  border-color: #81b64c;
+  color: #ffffff;
+}
+
+.rv-next-btn {
+  flex: 1;
+  height: 50px !important;
+  margin: 0 !important;
+  font-size: 16px !important;
+  font-weight: 900 !important;
+}
+
+
+/* ==================== V17: CHALLENGE BANNER POLISH ==================== */
+.cc-sent-banner.warn {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(30, 26, 18, 0.95));
+  border-color: rgba(251, 191, 36, 0.55);
+}
+
+.cc-sent-banner.warn .cc-sent-banner-text small {
+  color: #fde68a;
+}
+
+.cc-sent-share-btn {
+  background: linear-gradient(180deg, #8ec84b, #69a32e);
+  color: #ffffff;
+  border: none;
+  border-bottom: 3px solid #49751d;
+  border-radius: 9px;
+  padding: 7px 11px;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.cc-sent-close-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  color: #cbd5e1;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+
+/* ==================== V18: CHESS.COM THEMES (BOARD, PIECES, BACKGROUND) ==================== */
+.prof-cta-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+
+.prof-cta-row .prof-add-friends-btn {
+  width: 100%;
+  margin: 0;
+}
+
+.prof-themes-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(180deg, #3a404c, #2c313b);
+  color: #ffffff;
+  border: 1px solid rgba(129, 182, 76, 0.45);
+  border-bottom: 3px solid #1d2026;
+  border-radius: 12px;
+  padding: 11px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.thm-screen {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.thm-preview-frame {
+  margin: 0 auto;
+}
+
+.thm-tabs-bar {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.thm-tab-btn {
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: #94a3b8;
+  font-size: 14px;
+  font-weight: 800;
+  padding: 10px 4px;
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+
+.thm-tab-btn.active {
+  color: #ffffff;
+  border-bottom-color: #81b64c;
+}
+
+.thm-active-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #cbd5e1;
+  text-align: center;
+  padding: 2px 0;
+}
+
+.thm-grid-5 {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.thm-swatch-btn {
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  padding: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  background: #252830;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.thm-swatch-btn:active {
+  transform: scale(0.94);
+}
+
+.thm-swatch-btn.active {
+  border-color: #81b64c;
+  box-shadow: 0 0 0 2px rgba(129, 182, 76, 0.45);
+}
+
+.thm-board-2x2 {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.thm-swatch-btn.piece-tile {
+  padding: 6px;
+  background: #2b2e36;
+}
+
+.thm-piece-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.thm-bg-fill {
+  width: 100%;
+  height: 100%;
+}
+
+.thm-swatch-btn.upload-tile {
+  background: #2e323b;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+

@@ -1,7 +1,9 @@
 import asyncio
 import json
 import os
+import hashlib
 import sqlite3
+from datetime import datetime, timezone, timedelta
 from typing import Dict, List
 from urllib.parse import quote
 from aiohttp import web, WSMsgType
@@ -200,6 +202,15 @@ def query_puzzles_stats() -> dict:
 
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message):
+    if message.from_user:
+        try:
+            upsert_user_record(
+                tg_id=int(message.from_user.id),
+                username=message.from_user.username or "",
+                first_name=message.from_user.first_name or "Player",
+            )
+        except Exception:
+            pass
     args = message.text.split(maxsplit=1)
     raw_arg = args[1].strip() if len(args) > 1 else ""
     room_id = raw_arg.replace("room_", "").strip() if raw_arg else ""
@@ -316,6 +327,442 @@ async def learn_lesson_handler(request: web.Request):
         "challenges": puzzles,
         "totalInDb": total_in_db,
         "source": "sqlite",
+    })
+
+
+
+def query_daily_puzzle() -> dict:
+    # Uzbekistan timezone (UTC+5) so the daily puzzle rolls over at midnight local time
+    uz_now = datetime.now(timezone(timedelta(hours=5)))
+    date_str = uz_now.strftime("%Y-%m-%d")
+
+    conn = sqlite3.connect(PUZZLES_DB_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        total_in_db = conn.execute("SELECT COUNT(*) FROM puzzles").fetchone()[0]
+        count_band = conn.execute(
+            "SELECT COUNT(*) FROM puzzles WHERE rating BETWEEN 800 AND 1700"
+        ).fetchone()[0]
+
+        if count_band > 0:
+            digest = int(hashlib.sha256(f"chessbot-daily-{date_str}".encode()).hexdigest(), 16)
+            offset = digest % count_band
+            row = conn.execute(
+                "SELECT id, fen, moves, rating, themes, title FROM puzzles WHERE rating BETWEEN 800 AND 1700 ORDER BY id ASC LIMIT 1 OFFSET ?",
+                (offset,),
+            ).fetchone()
+        elif total_in_db > 0:
+            digest = int(hashlib.sha256(f"chessbot-daily-{date_str}".encode()).hexdigest(), 16)
+            offset = digest % total_in_db
+            row = conn.execute(
+                "SELECT id, fen, moves, rating, themes, title FROM puzzles ORDER BY id ASC LIMIT 1 OFFSET ?",
+                (offset,),
+            ).fetchone()
+        else:
+            row = None
+
+        return {
+            "date": date_str,
+            "puzzle": dict(row) if row else None,
+            "totalInDb": total_in_db,
+            "source": "sqlite",
+        }
+    finally:
+        conn.close()
+
+
+async def puzzles_daily_handler(_request: web.Request):
+    return web.json_response(query_daily_puzzle())
+
+
+
+SOCIAL_DB_PATH = os.path.join(BASE_DIR, "social.db")
+
+
+def init_social_db():
+    conn = sqlite3.connect(SOCIAL_DB_PATH)
+    try:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                tg_id INTEGER PRIMARY KEY,
+                username TEXT DEFAULT '',
+                first_name TEXT DEFAULT 'Player',
+                photo_url TEXT DEFAULT '',
+                elo INTEGER DEFAULT 800,
+                last_seen TEXT DEFAULT ''
+            )
+            """
+        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_users_username ON users(LOWER(username))")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS friends (
+                user_id INTEGER NOT NULL,
+                friend_key TEXT NOT NULL,
+                friend_tg_id INTEGER DEFAULT 0,
+                friend_username TEXT DEFAULT '',
+                friend_name TEXT DEFAULT '',
+                friend_photo TEXT DEFAULT '',
+                created_at TEXT DEFAULT '',
+                PRIMARY KEY (user_id, friend_key)
+            )
+            """
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _clean_username(raw: str) -> str:
+    return raw.strip().lstrip("@").strip()
+
+
+def upsert_user_record(tg_id: int, username: str, first_name: str, photo_url: str = "", elo: int = 800):
+    if not tg_id:
+        return
+    uname = _clean_username(username)
+    fname = (first_name or "Player")[:64]
+    now_iso = datetime.now(timezone.utc).isoformat()
+    conn = sqlite3.connect(SOCIAL_DB_PATH)
+    try:
+        conn.execute(
+            """
+            INSERT INTO users (tg_id, username, first_name, photo_url, elo, last_seen)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(tg_id) DO UPDATE SET
+                username = CASE WHEN excluded.username != '' THEN excluded.username ELSE users.username END,
+                first_name = excluded.first_name,
+                photo_url = CASE WHEN excluded.photo_url != '' THEN excluded.photo_url ELSE users.photo_url END,
+                elo = CASE WHEN excluded.elo != 800 THEN excluded.elo ELSE users.elo END,
+                last_seen = excluded.last_seen
+            """,
+            (tg_id, uname, fname, photo_url, elo, now_iso),
+        )
+        if uname:
+            conn.execute(
+                """
+                UPDATE friends
+                SET friend_tg_id = ?, friend_name = ?,
+                    friend_photo = CASE WHEN ? != '' THEN ? ELSE friend_photo END
+                WHERE LOWER(friend_username) = LOWER(?)
+                """,
+                (tg_id, fname, photo_url, photo_url, uname),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+async def user_sync_handler(request: web.Request):
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"ok": False}, status=400)
+
+    tg_id = int(data.get("tg_id") or 0)
+    if not tg_id:
+        return web.json_response({"ok": False, "error": "missing tg_id"}, status=400)
+
+    username = _clean_username(str(data.get("username") or ""))
+    first_name = str(data.get("first_name") or "Player")[:64]
+    photo_url = str(data.get("photo_url") or "")
+    elo = int(data.get("elo") or 800)
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    conn = sqlite3.connect(SOCIAL_DB_PATH)
+    try:
+        conn.execute(
+            """
+            INSERT INTO users (tg_id, username, first_name, photo_url, elo, last_seen)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(tg_id) DO UPDATE SET
+                username = CASE WHEN excluded.username != '' THEN excluded.username ELSE users.username END,
+                first_name = excluded.first_name,
+                photo_url = CASE WHEN excluded.photo_url != '' THEN excluded.photo_url ELSE users.photo_url END,
+                elo = excluded.elo,
+                last_seen = excluded.last_seen
+            """,
+            (tg_id, username, first_name, photo_url, elo, now_iso),
+        )
+        # Also refresh any friend entries pointing to this username
+        if username:
+            conn.execute(
+                """
+                UPDATE friends
+                SET friend_tg_id = ?, friend_name = ?,
+                    friend_photo = CASE WHEN ? != '' THEN ? ELSE friend_photo END
+                WHERE LOWER(friend_username) = LOWER(?)
+                """,
+                (tg_id, first_name, photo_url, photo_url, username),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return web.json_response({"ok": True})
+
+
+async def friends_list_handler(request: web.Request):
+    try:
+        user_id = int(request.query.get("tg_id", "0"))
+    except ValueError:
+        user_id = 0
+
+    if not user_id:
+        return web.json_response({"friends": []})
+
+    conn = sqlite3.connect(SOCIAL_DB_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(
+            """
+            SELECT f.friend_key, f.friend_tg_id, f.friend_username, f.friend_name, f.friend_photo,
+                   u.tg_id AS u_tg_id, u.first_name AS u_name, u.username AS u_username, u.photo_url AS u_photo, u.elo AS u_elo, u.last_seen AS u_seen
+            FROM friends f
+            LEFT JOIN users u
+              ON (f.friend_tg_id > 0 AND u.tg_id = f.friend_tg_id)
+              OR (f.friend_username != '' AND LOWER(u.username) = LOWER(f.friend_username))
+            WHERE f.user_id = ?
+            ORDER BY f.created_at DESC
+            """,
+            (user_id,),
+        ).fetchall()
+
+        out = []
+        for r in rows:
+            uname = r["u_username"] or r["friend_username"] or ""
+            fname = r["u_name"] or r["friend_name"] or (f"@{uname}" if uname else "Do‘st")
+            photo = r["u_photo"] or r["friend_photo"] or (f"https://t.me/i/userpic/320/{uname}.jpg" if uname else "")
+            out.append({
+                "key": r["friend_key"],
+                "tg_id": r["u_tg_id"] or r["friend_tg_id"] or 0,
+                "username": uname,
+                "name": fname,
+                "photo_url": photo,
+                "elo": r["u_elo"] or 800,
+                "last_seen": r["u_seen"] or "",
+            })
+        return web.json_response({"friends": out})
+    finally:
+        conn.close()
+
+
+async def friends_add_handler(request: web.Request):
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"ok": False, "error": "invalid json"}, status=400)
+
+    user_id = int(data.get("tg_id") or 0)
+    raw_username = _clean_username(str(data.get("username") or ""))
+    raw_name = str(data.get("name") or "").strip()
+    sender_name = str(data.get("sender_name") or "Do‘stingiz").strip()
+
+    if not user_id or (not raw_username and not raw_name):
+        return web.json_response({"ok": False, "error": "Username yoki ism kiriting"}, status=400)
+
+    conn = sqlite3.connect(SOCIAL_DB_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        found = None
+        if raw_username:
+            found = conn.execute(
+                "SELECT * FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1",
+                (raw_username,),
+            ).fetchone()
+
+        friend_tg_id = int(found["tg_id"]) if found else 0
+        friend_username = (found["username"] if found and found["username"] else raw_username)
+        friend_name = (found["first_name"] if found else (raw_name or f"@{raw_username}"))
+        friend_photo = (
+            found["photo_url"]
+            if found and found["photo_url"]
+            else (f"https://t.me/i/userpic/320/{friend_username}.jpg" if friend_username else "")
+        )
+        friend_key = f"u:{friend_username.lower()}" if friend_username else f"n:{friend_name.lower()}"
+        now_iso = datetime.now(timezone.utc).isoformat()
+
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO friends
+                (user_id, friend_key, friend_tg_id, friend_username, friend_name, friend_photo, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (user_id, friend_key, friend_tg_id, friend_username, friend_name, friend_photo, now_iso),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    # If the target user already uses the bot, send them a Telegram notification
+    if friend_tg_id and friend_tg_id != user_id:
+        try:
+            kb = InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(
+                    text="♟ Chess.uz ni ochish",
+                    web_app=WebAppInfo(url=WEBAPP_URL),
+                )
+            ]])
+            await bot.send_message(
+                friend_tg_id,
+                f"🤝 <b>{sender_name}</b> sizni Chess.uz do‘stlar ro‘yxatiga qo‘shdi!",
+                reply_markup=kb,
+                parse_mode="HTML",
+            )
+        except Exception:
+            pass
+
+    return web.json_response({
+        "ok": True,
+        "friend": {
+            "key": friend_key,
+            "tg_id": friend_tg_id,
+            "username": friend_username,
+            "name": friend_name,
+            "photo_url": friend_photo,
+            "elo": int(found["elo"]) if found else 800,
+        },
+    })
+
+
+async def friends_remove_handler(request: web.Request):
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"ok": False}, status=400)
+
+    user_id = int(data.get("tg_id") or 0)
+    friend_key = str(data.get("key") or "")
+    if not user_id or not friend_key:
+        return web.json_response({"ok": False}, status=400)
+
+    conn = sqlite3.connect(SOCIAL_DB_PATH)
+    try:
+        conn.execute(
+            "DELETE FROM friends WHERE user_id = ? AND friend_key = ?",
+            (user_id, friend_key),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return web.json_response({"ok": True})
+
+
+async def friends_challenge_handler(request: web.Request):
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"ok": False, "notified": False, "reason": "bad_request"}, status=400)
+
+    friend_tg_id = int(data.get("friend_tg_id") or 0)
+    friend_username = _clean_username(str(data.get("friend_username") or ""))
+    friend_name = str(data.get("friend_name") or "").strip()
+    room_id = str(data.get("room_id") or "").strip()
+    sender_name = str(data.get("sender_name") or "Do‘stingiz").strip()
+    sender_username = _clean_username(str(data.get("sender_username") or ""))
+    time_label = str(data.get("time_label") or "5 min").strip()
+    time_group = str(data.get("time_group") or "").strip().capitalize()
+    variant = str(data.get("variant") or "standard").strip()
+    start_fen = str(data.get("start_fen") or "").strip()
+
+    variant_label = (
+        "Chess960 (Fischer)"
+        if variant == "chess960"
+        else "Balanced / Odds"
+        if variant == "odds"
+        else "Standard"
+    )
+    time_display = f"{time_label} ({time_group})" if time_group and time_group != "None" else time_label
+    sender_tag = f"@{sender_username}" if sender_username else sender_name
+
+    # Resolve friend_tg_id from social.db by username or first_name if not provided
+    if not friend_tg_id:
+        conn = sqlite3.connect(SOCIAL_DB_PATH)
+        conn.row_factory = sqlite3.Row
+        try:
+            row = None
+            if friend_username:
+                row = conn.execute(
+                    "SELECT tg_id FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1",
+                    (friend_username,),
+                ).fetchone()
+            if not row and friend_name:
+                row = conn.execute(
+                    "SELECT tg_id FROM users WHERE LOWER(first_name) = LOWER(?) LIMIT 1",
+                    (friend_name,),
+                ).fetchone()
+            if row:
+                friend_tg_id = int(row["tg_id"])
+        finally:
+            conn.close()
+
+    if room_id:
+        room = ROOMS.setdefault(room_id, {"players": [], "moves": []})
+        room["start_fen"] = start_fen
+        room["variant"] = variant
+
+    notified = False
+    reason = "not_registered"
+    if friend_tg_id and room_id:
+        try:
+            game_url = f"{WEBAPP_URL}/?room={room_id}"
+            kb = InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(
+                    text="♟ Taklifni qabul qilish (O‘ynash)",
+                    web_app=WebAppInfo(url=game_url),
+                )
+            ]])
+            await bot.send_message(
+                friend_tg_id,
+                f"⚔️ <b>{sender_tag}</b> sizni shaxmat o‘yiniga taklif qilyapti!\n\n"
+                f"⏱ <b>Vaqt:</b> {time_display}\n"
+                f"♟ <b>O‘yin turi:</b> {variant_label}\n"
+                f"🔑 <b>Xona kodi:</b> <code>{room_id}</code>\n\n"
+                f"O‘yinga qo‘shilish uchun pastdagi tugmani bosing:",
+                reply_markup=kb,
+                parse_mode="HTML",
+            )
+            notified = True
+            reason = "sent"
+        except Exception as e:
+            print(f"[challenge] send_message failed for {friend_tg_id}: {e}")
+            notified = False
+            reason = "dm_failed"
+
+    return web.json_response({
+        "ok": True,
+        "notified": notified,
+        "reason": reason,
+        "time_display": time_display,
+        "variant_label": variant_label,
+    })
+
+
+async def room_meta_post_handler(request: web.Request):
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"ok": False}, status=400)
+    room_id = str(data.get("room_id") or "").strip()
+    start_fen = str(data.get("start_fen") or "").strip()
+    variant = str(data.get("variant") or "standard").strip()
+    if not room_id:
+        return web.json_response({"ok": False}, status=400)
+    room = ROOMS.setdefault(room_id, {"players": [], "moves": []})
+    room["start_fen"] = start_fen
+    room["variant"] = variant
+    return web.json_response({"ok": True})
+
+
+async def room_meta_get_handler(request: web.Request):
+    room_id = request.match_info["room_id"]
+    room = ROOMS.get(room_id)
+    if not room:
+        return web.json_response({"start_fen": "", "variant": "standard"})
+    return web.json_response({
+        "start_fen": room.get("start_fen", ""),
+        "variant": room.get("variant", "standard"),
     })
 
 
@@ -461,6 +908,7 @@ async def send_game_summary_to_telegram(room: dict, data: dict):
 async def main():
     global BOT_USERNAME
     puzzle_count = init_puzzles_db()
+    init_social_db()
     print(f"🧩 SQLite Puzzles bazasi tayyor: {puzzle_count} ta masala")
 
     me = await bot.get_me()
@@ -472,8 +920,16 @@ async def main():
     app.router.add_get("/api/config", config_handler)
     app.router.add_get("/api/puzzles", puzzles_handler)
     app.router.add_get("/api/puzzles/rush", puzzles_rush_handler)
+    app.router.add_get("/api/puzzles/daily", puzzles_daily_handler)
     app.router.add_get("/api/puzzles/stats", puzzles_stats_handler)
     app.router.add_get("/api/learn/lesson", learn_lesson_handler)
+    app.router.add_post("/api/users/sync", user_sync_handler)
+    app.router.add_get("/api/friends", friends_list_handler)
+    app.router.add_post("/api/friends/add", friends_add_handler)
+    app.router.add_post("/api/friends/remove", friends_remove_handler)
+    app.router.add_post("/api/friends/challenge", friends_challenge_handler)
+    app.router.add_post("/api/room/meta", room_meta_post_handler)
+    app.router.add_get("/api/room/{room_id}", room_meta_get_handler)
     app.router.add_get("/ws/{room_id}", chess_ws_handler)
 
     dist_dir = os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")

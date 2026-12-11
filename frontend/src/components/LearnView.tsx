@@ -20,6 +20,12 @@ import {
   getFallbackPuzzles,
 } from '../data/fallbackPuzzles';
 import {
+  IconCloseX,
+  IconMenuList,
+  IconPlayTriangle,
+} from './ChessIcons';
+import { useChessTheme } from '../utils/themeManager';
+import {
   LearnProgress,
   loadLearnProgress,
   markLessonCompleted,
@@ -129,9 +135,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
   onProgressChange,
 }) => {
   const [progress, setProgress] = useState<LearnProgress>(() => loadLearnProgress());
+  const { darkSquareStyle, lightSquareStyle, customPieces } = useChessTheme();
   const [subView, setSubView] = useState<LearnSubView>('roadmap');
   const [menuSheetOpen, setMenuSheetOpen] = useState<boolean>(false);
-  const [activeSectionTab, setActiveSectionTab] = useState<number>(1);
+  const nextLessonRef = useRef<HTMLDivElement | null>(null);
 
   const nextCoreLesson = useMemo(() => {
     return (
@@ -186,6 +193,18 @@ export const LearnView: React.FC<LearnViewProps> = ({
   }, []);
 
   useEffect(() => () => clearTimer(), [clearTimer]);
+
+  useEffect(() => {
+    if (subView === 'roadmap' && nextLessonRef.current) {
+      const id = window.setTimeout(() => {
+        nextLessonRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      }, 140);
+      return () => window.clearTimeout(id);
+    }
+  }, [subView]);
 
   // Fetch 10 tasks for a lesson from /api/learn/lesson (SQLite 10,045 puzzles) + fallback
   const fetchLessonTasks = useCallback(async (lesson: CoreLesson): Promise<PuzzleItem[]> => {
@@ -677,22 +696,23 @@ export const LearnView: React.FC<LearnViewProps> = ({
     (progress.completedOpenings.length / OPENINGS_52.length) * 100
   );
 
-  // ==================== 1. AUTHENTIC CHESS.COM 2:1 ISOMETRIC ROADMAP ====================
+  // ==================== 1. AUTHENTIC CHESS.COM CONTINUOUS ISOMETRIC ROADMAP ====================
   if (subView === 'roadmap') {
-    const sectionLessons = CORE_LESSONS.filter((l) => l.section === activeSectionTab);
-    const secMeta = sectionLessons[0] || CORE_LESSONS[0];
-    const secDone = sectionLessons.filter((l) =>
+    // 4 -> 3 -> 2 -> 1 bottom-to-top continuous climb just like Chess.com!
+    const sectionOrder = [4, 3, 2, 1];
+    const currentSecLessons = CORE_LESSONS.filter((l) => l.section === focusedLesson.section);
+    const currentSecDone = currentSecLessons.filter((l) =>
       progress.completedLessons.includes(l.id)
     ).length;
 
     return (
-      <div className="learn-shell roadmap-page">
-        {/* Top Coach Speech Bubble with Real Coach Portrait */}
-        <div className="coach-row">
+      <div className="learn-shell roadmap-page cc-fullbleed-roadmap">
+        {/* Sticky Top Coach Speech Bubble (Chess.com style) */}
+        <div className="coach-row cc-sticky-coach">
           <div className="coach-avatar-img-wrap">
-            <img src="/learn/coach.png" alt="Coach" className="coach-avatar-img" />
+            <img src="/learn/coach.png" alt="Murabbiy" className="coach-avatar-img" />
           </div>
-          <div className="coach-bubble">
+          <div className="coach-bubble cc-white-bubble">
             <div className="coach-bubble-head">
               <span className="coach-move-title">
                 {focusedLesson.number}. {focusedLesson.title}
@@ -701,182 +721,209 @@ export const LearnView: React.FC<LearnViewProps> = ({
             </div>
             <div className="coach-text">
               {menuSheetOpen
-                ? 'O‘rganishni davom ettirish uchun ayni vaqti! Bo‘limlardan birini tanlang:'
+                ? 'O‘rganishni davom ettirish uchun bo‘limlardan birini tanlang:'
                 : focusedLesson.summary}
             </div>
           </div>
         </div>
 
-        {/* 4 Section Tabs (each has 20 lessons x 10 tasks = 200 tasks!) */}
-        <div className="sec-tabs-row">
-          {[
-            { id: 1, label: '1. O‘rganish', theme: 'teal' },
-            { id: 2, label: '2. Asoslar', theme: 'green' },
-            { id: 3, label: '3. Taktika', theme: 'amber' },
-            { id: 4, label: '4. Master', theme: 'purple' },
-          ].map((t) => (
-            <button
-              key={t.id}
-              className={`sec-tab-pill theme-${t.theme} ${
-                activeSectionTab === t.id ? 'active' : ''
-              }`}
-              onClick={() => {
-                setActiveSectionTab(t.id);
-                const firstInSec =
-                  CORE_LESSONS.find(
-                    (l) => l.section === t.id && !progress.completedLessons.includes(l.id)
-                  ) || CORE_LESSONS.find((l) => l.section === t.id);
-                if (firstInSec) setFocusedLessonId(firstInSec.id);
-              }}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        {/* Continuous Single-List Isometric Path Across All 4 Chapters (80 Lessons) */}
+        <div className="cc-continuous-roadmap">
+          {sectionOrder.map((secNum) => {
+            const secLessons = CORE_LESSONS.filter((l) => l.section === secNum)
+              .slice()
+              .reverse();
+            const secMeta = secLessons[0];
+            if (!secMeta) return null;
+            const secDone = secLessons.filter((l) =>
+              progress.completedLessons.includes(l.id)
+            ).length;
 
-        {/* True 2:1 Isometric Chessboard Stepping-Stone Path */}
-        <div className={`chesscom-iso-stage theme-${secMeta.theme}`}>
-          {/* Isometric Checkerboard Pattern Layer */}
-          <div className="chesscom-iso-grid-bg" />
+            return (
+              <section
+                key={secNum}
+                className={`cc-chapter-zone theme-${secMeta.theme}`}
+              >
+                <div className="cc-ambient-facets" />
 
-          <div className="chesscom-iso-track">
-            {sectionLessons.map((ls, idx) => {
-              const isDone = progress.completedLessons.includes(ls.id);
-              const isNext = ls.id === nextCoreLesson.id;
-              const isFocused = ls.id === focusedLesson.id;
+                {/* Chapter Banner Header */}
+                <div className="cc-chapter-divider">
+                  <span className="cc-chapter-pill">
+                    {secNum}-bo‘lim • {secMeta.sectionTitle}
+                  </span>
+                  <small>{secDone}/20 dars</small>
+                </div>
 
-              // Chess.com zig-zag: left -> center -> right -> center
-              const pattern = idx % 4;
-              const tilePos =
-                pattern === 0
-                  ? 'col-left'
-                  : pattern === 1
-                  ? 'col-center'
-                  : pattern === 2
-                  ? 'col-right'
-                  : 'col-center';
+                <div className="cc-iso-track">
+                  {secLessons.map((ls) => {
+                    const isDone = progress.completedLessons.includes(ls.id);
+                    const isNext = ls.id === nextCoreLesson.id;
+                    const isFocused = ls.id === focusedLesson.id;
 
-              // Place upright 3D glossy white chess piece on the opposite empty square every 2nd row
-              const show3DPiece = idx % 2 === 0;
-              const pieceSide = pattern === 0 ? 'decor-right' : 'decor-left';
-              const pieceImg = DECOR_PIECES[(idx / 2 + activeSectionTab) % DECOR_PIECES.length];
+                    // Authentic Chess.com diagonal zig-zag based on lesson number
+                    const step = (ls.number - 1) % 4;
+                    const tilePos =
+                      step === 0
+                        ? 'col-left'
+                        : step === 1
+                        ? 'col-center'
+                        : step === 2
+                        ? 'col-right'
+                        : 'col-center';
 
-              return (
-                <div key={ls.id} className="chesscom-iso-row">
-                  {show3DPiece && (
-                    <img
-                      src={pieceImg}
-                      alt=""
-                      className={`iso-3d-piece ${pieceSide}`}
-                      loading="lazy"
-                    />
-                  )}
+                    // Large 3D glossy piece on the opposite diagonal flank
+                    const show3DPiece = ls.number % 2 === 1;
+                    const pieceSide =
+                      step === 0
+                        ? 'decor-right'
+                        : step === 2
+                        ? 'decor-left'
+                        : ls.number % 4 === 1
+                        ? 'decor-right'
+                        : 'decor-left';
+                    const pieceImg =
+                      DECOR_PIECES[(ls.number + secNum) % DECOR_PIECES.length];
 
-                  <div className={`iso-tile-slot ${tilePos}`}>
-                    {isNext && <div className="chesscom-next-bubble">Keyingi</div>}
-                    <button
-                      className={`chesscom-iso-tile theme-${ls.theme} ${
-                        isDone ? 'done' : ''
-                      } ${isNext ? 'is-next' : ''} ${
-                        isFocused ? 'focused' : ''
-                      }`}
-                      onClick={() => {
-                        if (focusedLessonId === ls.id) {
-                          openLessonIntro(ls);
-                        } else {
-                          setFocusedLessonId(ls.id);
-                        }
-                      }}
-                      aria-label={ls.title}
-                    >
-                      <span className="chesscom-tile-surface">
-                        {isDone ? (
-                          <span className="tile-done-check">✓</span>
-                        ) : (
+                    return (
+                      <div
+                        key={ls.id}
+                        ref={isNext ? nextLessonRef : undefined}
+                        className="cc-iso-row"
+                      >
+                        {show3DPiece && (
                           <img
-                            src={`/learn/icons/icon-${ls.iconKey}.png`}
+                            src={pieceImg}
                             alt=""
-                            className="chesscom-tile-icon"
+                            className={`cc-iso-3d-piece ${pieceSide}`}
                             loading="lazy"
                           />
                         )}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
 
-          <div className="chesscom-section-footer">
-            <span>{secMeta.sectionTitle}</span>
-            <small>{secDone}/20 dars</small>
-          </div>
+                        <div className={`iso-tile-slot ${tilePos}`}>
+                          {isNext && (
+                            <div className="chesscom-next-bubble">Keyingi</div>
+                          )}
+                          <button
+                            className={`cc-big-iso-tile theme-${ls.theme} ${
+                              isDone ? 'done' : ''
+                            } ${isNext ? 'is-next' : ''} ${
+                              isFocused && !isNext ? 'focused' : ''
+                            }`}
+                            onClick={() => {
+                              if (focusedLessonId === ls.id) {
+                                openLessonIntro(ls);
+                              } else {
+                                setFocusedLessonId(ls.id);
+                              }
+                            }}
+                            aria-label={ls.title}
+                          >
+                            <span className="cc-big-tile-surface">
+                              {isDone ? (
+                                <span className="tile-done-check">✓</span>
+                              ) : (
+                                <img
+                                  src={`/learn/icons/icon-${ls.iconKey}.png`}
+                                  alt=""
+                                  className="cc-big-tile-icon"
+                                  loading="lazy"
+                                />
+                              )}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
         </div>
 
-        {/* Mundarija Sheet */}
+        {/* Floating Section Title + Jump-to-Next Button (Chess.com style) */}
+        <div className="cc-floating-chapter-bar">
+          <div className="cc-floating-chapter-title">
+            {focusedLesson.sectionTitle}
+            <span>{currentSecDone}/20</span>
+          </div>
+          <button
+            className="cc-jump-next-btn"
+            onClick={() => {
+              setFocusedLessonId(nextCoreLesson.id);
+              nextLessonRef.current?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'center',
+              });
+            }}
+            title="Keyingi darsga qaytish"
+          >
+            ↓
+          </button>
+        </div>
+
+        {/* Backdrop & Mundarija Sheet */}
         {menuSheetOpen && (
-          <div className="learn-sheet-floating glass-panel">
+          <div
+            className="pz-sheet-backdrop"
+            onClick={() => setMenuSheetOpen(false)}
+          />
+        )}
+
+        {menuSheetOpen && (
+          <div className="pz-sheet-floating">
             <button
-              className="learn-sheet-btn"
+              className="pz-sheet-btn"
               onClick={() => {
                 setMenuSheetOpen(false);
                 onPlayCoach();
               }}
             >
               <img src="/learn/coach.png" alt="" className="sheet-coach-img" />
-              <div>
-                <strong>Murabbiy bilan o‘ynash (Play Coach)</strong>
-                <small>Jonli tahlil va maslahatlar bilan o‘yin</small>
-              </div>
+              <span>Murabbiy bilan o‘ynash</span>
             </button>
 
             <button
-              className="learn-sheet-btn highlight"
+              className="pz-sheet-btn"
               onClick={() => {
                 setMenuSheetOpen(false);
                 setSubView('openings_grid');
               }}
             >
-              <span className="sheet-ico">♟</span>
-              <div>
-                <strong>Debyut va Himoyalar ({OPENINGS_52.length} ta)</strong>
-                <small>Italian Game, King&apos;s Indian, Sicilian va boshqalar</small>
-              </div>
+              <span>Debyut va Himoyalar ({OPENINGS_52.length} ta)</span>
             </button>
 
             <button
-              className="learn-sheet-btn"
+              className="pz-sheet-btn"
               onClick={() => {
                 setMenuSheetOpen(false);
                 setSubView('library');
               }}
             >
-              <span className="sheet-ico">📚</span>
-              <div>
-                <strong>Darslar kutubxonasi (80 ta dars)</strong>
-                <small>4 bo‘lim × 20 dars × 10 vazifa = 800 topshiriq</small>
-              </div>
+              <span>Darslar kutubxonasi (80 dars)</span>
             </button>
           </div>
         )}
 
         {/* Fixed Action Bar above Bottom Lobby Nav */}
-        <div className="learn-sticky-bar">
+        <div className="pz-sticky-bar">
           <button
-            className="learn-menu-toggle"
+            className="pz-menu-toggle"
             onClick={() => setMenuSheetOpen((v) => !v)}
             title="Mundarija"
           >
-            {menuSheetOpen ? '✕' : '☰'}
+            {menuSheetOpen ? <IconCloseX size={22} /> : <IconMenuList size={22} />}
           </button>
           <button
-            className="btn-next-green"
+            className="btn-next-green pz-solve-cta"
             onClick={() => openLessonIntro(focusedLesson)}
           >
-            {focusedLesson.id === nextCoreLesson.id
-              ? '▶ Keyingi dars'
-              : `▶ ${focusedLesson.number}. ${focusedLesson.title}`}
+            <IconPlayTriangle size={16} />
+            <span>
+              {focusedLesson.id === nextCoreLesson.id
+                ? 'Keyingi dars'
+                : `${focusedLesson.number}. ${focusedLesson.title}`}
+            </span>
           </button>
         </div>
       </div>
@@ -920,8 +967,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
             boardWidth={boardSize}
             position={previewFen}
             arePiecesDraggable={false}
-            customDarkSquareStyle={{ backgroundColor: '#769656' }}
-            customLightSquareStyle={{ backgroundColor: '#eeeed2' }}
+            customDarkSquareStyle={darkSquareStyle}
+            customLightSquareStyle={lightSquareStyle}
+            customPieces={customPieces}
           />
         </div>
 
@@ -1073,8 +1121,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
             position={activeOpening.previewFen}
             boardOrientation={activeOpening.side === 'b' ? 'black' : 'white'}
             arePiecesDraggable={false}
-            customDarkSquareStyle={{ backgroundColor: '#769656' }}
-            customLightSquareStyle={{ backgroundColor: '#eeeed2' }}
+            customDarkSquareStyle={darkSquareStyle}
+            customLightSquareStyle={lightSquareStyle}
+            customPieces={customPieces}
           />
         </div>
 
@@ -1238,8 +1287,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
             arePiecesDraggable={chStatus === 'playing' && !lessonCompletedModal}
             onPieceDrop={handleInteractiveMove}
             onSquareClick={onSquareClick}
-            customDarkSquareStyle={{ backgroundColor: '#769656' }}
-            customLightSquareStyle={{ backgroundColor: '#eeeed2' }}
+            customDarkSquareStyle={darkSquareStyle}
+            customLightSquareStyle={lightSquareStyle}
+            customPieces={customPieces}
             customSquareStyles={customSquareStyles}
             customArrows={hintArrow}
             customSquare={CustomLearnSquare as any}
